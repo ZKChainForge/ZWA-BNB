@@ -20,7 +20,11 @@ export const CREDIT_POLICY_V2 = {
   /** Eligible when thresholdDenominator * onTime >= thresholdNumerator * total. */
   thresholdNumerator: 4n,
   thresholdDenominator: 5n,
-  /** Upper bound on history records, so 5 * onTime stays inside a 32-bit integer. */
+  /**
+   * Arithmetic bound only: 5 * onTime stays inside a 32-bit integer. It says
+   * nothing about how many records an FHE runtime or a contract can process.
+   * Nobody has measured that. The workable limit is an output of A01.
+   */
   maxRecords: 1_000_000n,
 } as const;
 

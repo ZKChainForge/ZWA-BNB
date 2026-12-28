@@ -1,7 +1,7 @@
 # M00 threat model
 
 Scope: the shared interfaces and the planned flow that uses them. Updated in
-M00-R1. "Tested" means a test covers the encoding, the reference rule or a test
+M00-R2. "Tested" means a test covers the encoding, the reference rule or a test
 model. **It does not mean a deployed contract enforces it, because no contract
 exists yet.**
 
@@ -24,14 +24,20 @@ exists yet.**
 | Credit issuer | **That each ciphertext encrypts the class of its public record.** Nothing else can check it. | Completeness or truth of the records: checked against the source contract |
 | Enrollment authority | One commitment per person | Attaching accounts without their consent |
 | Correction authority | Correct corrections | Editing or deleting a record |
-| Registry administrator | Approving roots, policies and tokens | Moving order funds |
+| Credential publisher | Publishing credential roots, and reporting removals as removals | Publishing policies |
+| Policy publisher | Publishing policy roots | Publishing credential roots |
+| Emergency guardian | Pausing, and retiring roots | **Granting anything.** It cannot publish a root. |
+| Token list administrator | Approving tokens, markets and caps | Moving order funds |
+| Chain data that the service reads | Being current and correct. The service checks its age, not its honesty. | Anything on chain. The factory checks again. |
 | Service and relayer | Availability | Order terms, recipient, eligibility |
-| 1Click | Converting and delivering funds | Proof of delivery: checked on BNB Chain |
+| 1Click | Converting and delivering funds, and naming the right deposit address | Proof of delivery: checked on BNB Chain |
 | Zama network | Correct computation and decryption | Lending availability |
 | Groth16 setup | At least one honest participant | A development key provides no such assurance |
 
-A compromised registry administrator can approve a malicious policy root or
-token. Use a multisig and a pause that never blocks refunds.
+A compromised publisher can approve a malicious root of its own kind. The guardian
+can stop it, and a pause never blocks a refund. Use a multisig for every role, and
+give no two roles to the same key. A compromised guardian can stop trading, but it
+can admit nobody and take nothing.
 
 A compromised **credit issuer** can obtain false fee waivers, or deny deserved
 ones. No contract can detect it. The loss is limited to ZWA's own fee. See
@@ -47,7 +53,12 @@ ones. No contract can detect it. The loss is limited to ZWA's own fee. See
 | Same nonce reused with new terms | Unique per chain and factory | Reference tested |
 | Rounded or floating-point amounts | Decimal strings and integers only | Tested |
 | Wrong token decimals | Configured decimals. BSC USDT is 18. | Tested |
-| Funds sent to an address nobody can deploy | Confirm the init-code hash before showing an address | V03, later milestone |
+| Funds sent to an address nobody can deploy | The [funding gate](M00-GROUP-A-TRADING.md#11-funding-gate) recomputes the address and compares the init-code hash and the address with the factory's | Tested with synthetic chain state. V03 for the real factory. |
+| Customer asked to pay for an order that cannot execute | One gate with 18 conditions. Its authorization is the only way to show a payment instruction. | Tested, each condition alone |
+| Customer asked to pay twice | No instruction once a deposit is seen | Tested |
+| Payment instruction replayed, copied or kept too long | An authorization works once, for one order, for 60 seconds. The chain state behind it is at most 60 seconds old when it is made. | Tested |
+| 1Click deposit address belongs to another quote | **Not detectable by the customer.** The gate checks every other term of the quote. | Trusted |
+| Fees sent to a wrong or missing treasury | No default. Deployment check, constructor rule and live comparison. | Tested. Control of the address is not. |
 | Tokens stranded in the factory or a token contract | Rejected as recipient or refund address | Tested |
 | Execution and refund both possible | Windows do not overlap at the expiry second | Tested |
 | Expiry so distant that a refund never opens | At most 24 hours when an address is issued | Tested |
@@ -70,7 +81,8 @@ ones. No contract can detect it. The loss is limited to ZWA's own fee. See
 | Proof reused for another order | Commitment limbs are public inputs | Packing tested |
 | Recipient replaced | Bound as an input and in the commitment | Packing tested |
 | Aliased digest encoding | Limbs constrained to 128 bits | Tested in circom |
-| Caller supplies mismatched inputs | Adapter derives them from the order | Interface |
+| Caller supplies mismatched inputs | The adapter derives five of the six inputs from the order | Interface |
+| Prover supplies a credential root of their own tree | The sixth input comes from the prover, so the adapter must check it in the root registry | Interface. The registry rule is tested with a model. |
 | Silent fallback accepted as success | Selector must be returned | Interface |
 | Revoked credential used in a grace window | A revocation retires every earlier root at once | Tested with a model registry |
 | Retired root reactivated | A root value is used once, ever | Tested with a model registry |
@@ -103,6 +115,9 @@ ones. No contract can detect it. The loss is limited to ZWA's own fee. See
 | Self-lending to build a good score | **Not solved** | Open |
 | Many identities per person | **Not solved.** Depends on enrollment. | A02 |
 | Small, unequal or unsupported loans distort the score | **Not solved.** See Group B, section 7. | Proposals listed |
+| Consent to one policy version used for another | **Not solved.** Gap G1 in Group B, section 10. | Before A02 and A07 |
+| Long history makes the credit check too expensive | **Not solved.** Gap G2 in Group B, section 10. Borrowing still works. | Before A03 and A06 |
+| Waiver granted before the design is proven | Live waivers are disabled in the schema and in the configuration check | Tested |
 
 **Known weakness.** Anyone can take and repay loans with their own capital to
 reach 80%. The policy is a demonstration, not underwriting. Keep the benefit

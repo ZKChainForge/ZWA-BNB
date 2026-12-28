@@ -85,9 +85,10 @@ const fixtureFlags = {
   canFund: z.literal(false),
   canExecute: z.literal(false),
 };
+/** canFund is false everywhere except in an order that carries a payment instruction. */
 const liveFlags = {
   mode: z.literal('LIVE'),
-  canFund: z.boolean(),
+  canFund: z.literal(false),
   canExecute: z.boolean(),
 };
 
@@ -97,8 +98,8 @@ export const errorResponseSchema = z.discriminatedUnion('mode', [
 ]);
 
 /**
- * Success envelope. The fixture branch may use a narrower data schema. A LIVE
- * route that can move money adds a rule tying canFund and canExecute to its data.
+ * Success envelope. The fixture branch may use a narrower data schema. Only the
+ * order response can set canFund, and it ties the flag to its data.
  */
 const envelope = <L extends z.ZodType, F extends z.ZodType>(live: L, fixture: F) =>
   z.discriminatedUnion('mode', [
@@ -283,13 +284,14 @@ const PROVEN: readonly OrderState[] = [
   'EXECUTION_PENDING',
   'COMPLETED',
 ];
-const PAYABLE: readonly OrderState[] = [
-  'AWAITING_PAYMENT',
-  'PAYMENT_DETECTED',
-  'CONVERSION_PENDING',
-];
+/** No money is known to have arrived, so an address shown here invites a payment. */
+const UNFUNDED: readonly OrderState[] = ['AWAITING_ELIGIBILITY', 'AWAITING_PAYMENT'];
 
-/** Every way a LIVE order can contradict itself. Empty means consistent. */
+/**
+ * Every way a LIVE order can contradict itself. Empty means consistent. It cannot
+ * tell whether the funding gate ran: a service builds its responses with
+ * `liveOrderResponse`, which can.
+ */
 export function orderContradictions(v: LiveOrderView): string[] {
   const found: string[] = [];
   const must = (holds: boolean, message: string) => {
@@ -331,11 +333,18 @@ export function orderContradictions(v: LiveOrderView): string[] {
     );
   }
 
-  // Never ask for payment while the order could not execute if it arrived.
-  const payable =
-    PAYABLE.includes(state) &&
-    !(state === 'AWAITING_PAYMENT' && eligibility.status !== 'PRECHECK_PASSED');
-  must((funding !== null) === payable, 'funding is shown only while it is payable');
+  // Ask for new money only once, and only while the order could execute with it.
+  // `funding` may be null here too: the gate can refuse for a reason not shown.
+  must(
+    funding === null || (state === 'AWAITING_PAYMENT' && eligibility.status === 'PRECHECK_PASSED'),
+    'funding is shown only while it is payable',
+  );
+  // The order address can be paid directly, so on its own it is an instruction.
+  // Once money has moved it is a record that the customer needs for a refund.
+  must(
+    v.predictedOrderAddress === null || funding !== null || !UNFUNDED.includes(state),
+    'an unfunded order shows its address only with a payment instruction',
+  );
   if (funding !== null) {
     must(v.predictedOrderAddress !== null, 'funding requires the order address');
     if (funding.provider === 'DIRECT_TOKEN_TRANSFER') {
@@ -383,11 +392,11 @@ export function orderContradictions(v: LiveOrderView): string[] {
 
 export const orderResponseSchema = z.discriminatedUnion('mode', [
   z.strictObject({ ...fixtureFlags, data: fixtureOrderViewSchema }),
-  z.strictObject({ ...liveFlags, data: orderViewSchema }).superRefine((body, ctx) => {
+  z.strictObject({ ...liveFlags, canFund: z.boolean(), data: orderViewSchema }).superRefine((body, ctx) => {
     const found = orderContradictions(body.data);
     const proven = body.data.eligibility.status === 'PRECHECK_PASSED';
-    if (body.canFund && !(body.data.state === 'AWAITING_PAYMENT' && proven)) {
-      found.push('canFund requires AWAITING_PAYMENT and an accepted proof');
+    if (body.canFund !== (body.data.funding !== null)) {
+      found.push('canFund must say whether a payment instruction is present');
     }
     if (body.canExecute && !(body.data.state === 'FUNDED' && proven)) {
       found.push('canExecute requires FUNDED and an accepted proof');
@@ -446,6 +455,14 @@ export const credentialLeavesResponseSchema = envelope(
 );
 
 // ---------------------------------------------------------------- lending
+
+/**
+ * No LIVE response can report a waiver while Group B is provisional. The open
+ * requirements are listed in shared/interface-groups.json and in the Group B
+ * document. Only Mahesh may change this, once all of them are met.
+ */
+export const LIVE_WAIVERS_ENABLED: boolean = false;
+const WAIVERS_OFF = 'fee waivers are disabled while the credit interfaces are provisional';
 
 /** The user's own wallet signs these. The service never holds a user key. */
 export const unsignedCallSchema = z.strictObject({
@@ -532,7 +549,7 @@ export const loanViewSchema = z.strictObject({
   unsignedCalls: z.array(unsignedCallSchema),
 });
 export const loanResponseSchema = envelope(
-  loanViewSchema,
+  loanViewSchema.refine((v) => !v.waiverApplied || LIVE_WAIVERS_ENABLED, WAIVERS_OFF),
   loanViewSchema.extend({ waiverApplied: z.literal(false), unsignedCalls: noCalls }),
 );
 
@@ -600,14 +617,16 @@ export const creditEligibilitySchema = z.strictObject({
 type CreditView = z.infer<typeof creditEligibilitySchema>;
 const borrowingExplained = (v: CreditView) =>
   v.standardBorrowingAvailable === (v.borrowingDisabledReason === null);
+/** The rules a LIVE credit check will follow, whether or not waivers are enabled. */
+export const liveCreditEligibilitySchema = creditEligibilitySchema
+  .refine(
+    (v) => !v.waiverAvailable || (v.status === 'READY' && v.eligible === true),
+    'a waiver requires a READY and eligible result',
+  )
+  .refine((v) => (v.eligible !== null) === (v.status === 'READY'), 'eligible belongs to READY only')
+  .refine(borrowingExplained, 'say why ordinary borrowing is unavailable');
 export const creditEligibilityResponseSchema = envelope(
-  creditEligibilitySchema
-    .refine(
-      (v) => !v.waiverAvailable || (v.status === 'READY' && v.eligible === true),
-      'a waiver requires a READY and eligible result',
-    )
-    .refine((v) => (v.eligible !== null) === (v.status === 'READY'), 'eligible belongs to READY only')
-    .refine(borrowingExplained, 'say why ordinary borrowing is unavailable'),
+  liveCreditEligibilitySchema.refine((v) => !v.waiverAvailable || LIVE_WAIVERS_ENABLED, WAIVERS_OFF),
   creditEligibilitySchema
     .extend({
       status: z.enum(['PENDING', 'REVOKED', 'UNAVAILABLE']),

@@ -1,6 +1,6 @@
 # M00 architecture
 
-Updated in M00-R1. Most of this describes the target system. **Only the shared
+Updated in M00-R2. Most of this describes the target system. **Only the shared
 interfaces, vectors, test models and a synthetic fixture API exist.** Nothing below
 has been run end to end on BNB Chain.
 
@@ -24,9 +24,10 @@ flowchart TD
   J -. "invalid or unavailable" .-> L["Standard fee, loan still available"]
 ```
 
-The proof is checked twice. The service runs a read-only check before it shows a
-deposit address, so an ineligible buyer never sends ZEC. The contract checks it
-again at execution, and only that check authorizes spending.
+The proof is checked twice. The [funding gate](M00-GROUP-A-TRADING.md#11-funding-gate)
+includes a read-only check before the service shows a deposit address, so an
+ineligible buyer never sends ZEC. The contract checks it again at execution, and only
+that check authorizes spending.
 
 ## Who builds what
 
@@ -89,6 +90,9 @@ This shows the main paths. The complete table is in
 | 16 | Zero root grace by default, permanent retirement | One surviving root would keep a revoked credential usable. |
 | 17 | Call the credit verifier through a bounded `staticcall` | `try/catch` still lets a broken verifier block a loan. |
 | 18 | Approve trading and credit interfaces separately | Trading does not depend on V01 or A01. |
+| 19 | One gate for new money, and a separate rule for money already sent | Any doubt stops a new payment. No doubt stops a refund. |
+| 20 | The treasury is configuration, with no default | A wrong constant would send fees away for good. |
+| 21 | Separate credential publisher, policy publisher and guardian | The role that must act fast can only take permissions away. |
 
 ## Stack
 

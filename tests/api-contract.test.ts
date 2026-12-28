@@ -4,10 +4,15 @@ import { test } from 'node:test';
 import {
   createOrderRequestSchema,
   creditEligibilityResponseSchema,
+  errorResponseSchema,
   fundingRequestDigest,
+  LIVE_WAIVERS_ENABLED,
+  liveCreditEligibilitySchema,
   liveMarketSchema,
   loanQuoteResponseSchema,
+  loanResponseSchema,
   loanTermsHash,
+  marketsResponseSchema,
   orderCommitment,
   orderContradictions,
   orderResponseSchema,
@@ -50,8 +55,10 @@ const refund = { leg: 'ORDER_BNB', amount: '1', transactionReference: hash('f1')
 
 /** A consistent LIVE view of a BUY in each state. */
 function view(state: OrderState, patch: Loose = {}): Loose {
-  const payable = ['AWAITING_PAYMENT', 'PAYMENT_DETECTED', 'CONVERSION_PENDING'].includes(state);
-  const proven = payable || ['FUNDED', 'EXECUTION_PENDING', 'COMPLETED'].includes(state);
+  const payable = state === 'AWAITING_PAYMENT';
+  const proven =
+    payable ||
+    ['PAYMENT_DETECTED', 'CONVERSION_PENDING', 'FUNDED', 'EXECUTION_PENDING', 'COMPLETED'].includes(state);
   return {
     orderId: 'x',
     schema: 'zwa.order.v1',
@@ -63,7 +70,7 @@ function view(state: OrderState, patch: Loose = {}): Loose {
       ? { status: 'PRECHECK_PASSED', rejectionCode: null, proofRevision: 1 }
       : { status: 'NOT_SUBMITTED', rejectionCode: null, proofRevision: 0 },
     timeline: [{ state, at: 5 }],
-    predictedOrderAddress: ADDRESS,
+    predictedOrderAddress: state === 'AWAITING_ELIGIBILITY' ? null : ADDRESS,
     funding: payable ? zecFunding : null,
     execution:
       state === 'COMPLETED'
@@ -82,8 +89,13 @@ function view(state: OrderState, patch: Loose = {}): Loose {
   };
 }
 const accepted = (data: Loose, flags: Loose = {}) =>
-  orderResponseSchema.safeParse({ mode: 'LIVE', canFund: false, canExecute: false, ...flags, data })
-    .success;
+  orderResponseSchema.safeParse({
+    mode: 'LIVE',
+    canFund: data.funding !== null,
+    canExecute: false,
+    ...flags,
+    data,
+  }).success;
 
 test('a consistent LIVE view exists for every state', () => {
   for (const state of ORDER_STATES) {
@@ -111,6 +123,11 @@ const contradictions: [string, string, OrderState, Loose][] = [
   ['rejected proof while funded', 'requires an accepted proof', 'FUNDED', { eligibility: REJECTED }],
   ['funding before eligibility', 'funding is shown only while', 'AWAITING_ELIGIBILITY', { funding: zecFunding }],
   ['payment requested while the proof is stale', 'funding is shown only while', 'AWAITING_PAYMENT', { eligibility: REVISED }],
+  ['payment requested again after a deposit', 'funding is shown only while', 'PAYMENT_DETECTED', { funding: zecFunding }],
+  ['payment requested during the conversion', 'funding is shown only while', 'CONVERSION_PENDING', { funding: zecFunding }],
+  ['payment requested during a conversion that needs a new proof', 'funding is shown only while', 'CONVERSION_PENDING', { funding: zecFunding, eligibility: REVISED }],
+  ['order address shown before eligibility', 'shows its address only with', 'AWAITING_ELIGIBILITY', { predictedOrderAddress: ADDRESS }],
+  ['order address shown although funding was refused', 'shows its address only with', 'AWAITING_PAYMENT', { funding: null }],
   ['funding shown after expiry', 'funding is shown only while', 'EXPIRED', { funding: zecFunding }],
   ['funding without an order address', 'funding requires the order address', 'AWAITING_PAYMENT', { predictedOrderAddress: null }],
   ['direct transfer on a BUY', 'a BUY is not funded by a direct transfer', 'AWAITING_PAYMENT', { funding: { ...tokenFunding, token: buy.tokenIn, amount: buy.exactInput } }],
@@ -141,11 +158,28 @@ for (const [name, rule, state, patch] of contradictions) {
 test('canFund and canExecute follow from the state', () => {
   for (const state of ORDER_STATES) {
     assert.equal(accepted(view(state), { canFund: true }), state === 'AWAITING_PAYMENT', state);
+    assert.equal(accepted(view(state), { canFund: false }), state !== 'AWAITING_PAYMENT', state);
     assert.equal(accepted(view(state), { canExecute: true }), state === 'FUNDED', state);
   }
   const waiting = view('FUNDED', { eligibility: REVISED });
   assert.equal(accepted(waiting), true, 'a funded order may wait for a new proof');
   assert.equal(accepted(waiting, { canExecute: true }), false);
+});
+
+test('an order may wait for payment while the gate refuses', () => {
+  const refused = view('AWAITING_PAYMENT', { funding: null, predictedOrderAddress: null });
+  assert.equal(accepted(refused), true);
+  assert.equal(accepted(refused, { canFund: true }), false);
+  assert.equal(accepted({ ...refused, eligibility: REVISED }), true);
+});
+
+test('no other LIVE response can claim that something can be funded', () => {
+  const error = { mode: 'LIVE', canExecute: false, error: { code: 'X', message: 'x' } };
+  assert.equal(errorResponseSchema.safeParse({ ...error, canFund: false }).success, true);
+  assert.equal(errorResponseSchema.safeParse({ ...error, canFund: true }).success, false);
+  const markets = { mode: 'LIVE', canExecute: false, data: { markets: [] } };
+  assert.equal(marketsResponseSchema.safeParse({ ...markets, canFund: false }).success, true);
+  assert.equal(marketsResponseSchema.safeParse({ ...markets, canFund: true }).success, false);
 });
 
 test('a surplus refund may accompany a completed order', () => {
@@ -238,7 +272,7 @@ test('L4: ordinary borrowing can be off for a market reason, and only for that',
       mode: 'LIVE',
       canFund: false,
       canExecute: false,
-      data: { ...check, ...patch },
+      data: { ...check, waiverAvailable: false, ...patch },
     }).success;
   assert.equal(ok({}), true);
   const paused = { standardBorrowingAvailable: false, borrowingDisabledReason: 'MARKET_PAUSED' };
@@ -248,14 +282,32 @@ test('L4: ordinary borrowing can be off for a market reason, and only for that',
   assert.equal(ok({ ...paused, borrowingDisabledReason: 'NOT_ELIGIBLE' }), false);
 });
 
-test('a LIVE waiver needs a READY, positive result', () => {
-  const ok = (patch: Loose) =>
-    creditEligibilityResponseSchema.safeParse({
-      mode: 'LIVE',
-      canFund: false,
-      canExecute: false,
-      data: { ...check, ...patch },
+test('no LIVE response can report a waiver while Group B is provisional', () => {
+  assert.equal(LIVE_WAIVERS_ENABLED, false);
+  const live = { mode: 'LIVE', canFund: false, canExecute: false };
+  const credit = (waiverAvailable: boolean) =>
+    creditEligibilityResponseSchema.safeParse({ ...live, data: { ...check, waiverAvailable } }).success;
+  assert.equal(credit(false), true);
+  assert.equal(credit(true), false);
+  const loan = (waiverApplied: boolean) =>
+    loanResponseSchema.safeParse({
+      ...live,
+      data: {
+        loanId: 'x',
+        state: 'OPEN',
+        outstandingDebt: '1',
+        collateralLocked: '1',
+        protocolFeeCharged: '0',
+        waiverApplied,
+        unsignedCalls: [],
+      },
     }).success;
+  assert.equal(loan(false), true);
+  assert.equal(loan(true), false);
+});
+
+test('the rules for a later LIVE waiver need a READY, positive result', () => {
+  const ok = (patch: Loose) => liveCreditEligibilitySchema.safeParse({ ...check, ...patch }).success;
   for (const status of ['PENDING', 'EXPIRED', 'REVOKED', 'UNAVAILABLE']) {
     assert.equal(ok({ status, eligible: null }), false, status);
     assert.equal(ok({ status, eligible: true, waiverAvailable: false }), false, status);

@@ -12,5 +12,10 @@ key: see `tests/fixture-api.test.ts`.
 `src/live-config.ts` and `src/redact.ts` are guards for the later service. Nothing
 uses them yet except their tests.
 
+The later service must ask `authorizeFunding` from `@zwa/shared` before **every**
+response that shows a payment instruction, and must build LIVE order responses only
+with `liveOrderResponse`. Never store an authorization, and never write `canFund` or
+`funding` by hand. For a refund use `assertRefundable`, never the gate.
+
 The fixture has no database, network client, wallet or signer. The production order
 service is a later milestone and will not be built on top of it.

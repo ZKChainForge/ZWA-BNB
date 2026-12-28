@@ -1,9 +1,12 @@
 /**
  * Clock and configuration rules for an order, kept apart from its encoding.
  *
- *   issue    before any deposit address is shown   (service and client)
+ *   issue    when an order is created, and again inside the funding gate
  *   execute  when the factory spends the input     (factory)
  *   refund   when the input goes back              (factory)
+ *
+ * Passing the issue rules does not allow anyone to ask for money. Only
+ * `authorizeFunding` in funding-gate.ts does.
  *
  * The refund rule takes only immutable order terms, the clock and the factory's
  * own execution record. It has no parameter for a proof, root, policy, token
@@ -12,16 +15,21 @@
  */
 import type { Hex } from './encoding.ts';
 import { fail } from './errors.ts';
-import { buyFee, feeToken, protocolFee, TRADE_FEE_BPS } from './fees.ts';
+import { buyFee, protocolFee, TRADE_FEE_BPS } from './fees.ts';
 import { assertOrderDomain, DIRECTION, isOrderExpired, parseOrder } from './order.ts';
 import type { OrderV1 } from './order.ts';
 
 /** Longest time a customer can wait for the refund path to open. */
 export const MAX_ORDER_LIFETIME_SECONDS = 86_400n;
-/** Leaves time for a conversion, finality and one replacement proof. */
+/**
+ * Leaves time for a conversion, finality and one replacement proof. The funding
+ * gate requires this much time to be left when it runs, not only at creation.
+ */
 export const MIN_ORDER_LIFETIME_SECONDS = 1_800n;
+/** What a client proposes. Subject to the measured time of the real route. */
+export const DEFAULT_ORDER_LIFETIME_SECONDS = 7_200n;
 
-/** The issuance rules that need only the order and a clock. */
+/** The order-local rules: only the order and a clock. Necessary, never sufficient. */
 export function assertIssuableTerms(input: unknown, now: bigint): OrderV1 {
   const order = parseOrder(input);
   const expiry = BigInt(order.expiry);
@@ -38,30 +46,6 @@ export function assertIssuableTerms(input: unknown, now: bigint): OrderV1 {
     // refund address too means a restricted token can only ever return to an
     // address that was approved before the deposit.
     if (order.refundTo !== order.recipient) fail('SellRefundNotRecipient');
-  }
-  return order;
-}
-
-export interface IssuanceContext {
-  now: bigint;
-  chainId: string;
-  factory: Hex;
-  /** USDT on the destination chain. */
-  settlementToken: Hex;
-  approvedAssets: readonly Hex[];
-  policy: { root: string; version: string };
-}
-
-/** Everything that must hold before a customer is shown an address to pay. */
-export function assertIssuable(input: unknown, context: IssuanceContext): OrderV1 {
-  const order = parseOrder(input);
-  assertOrderDomain(order, context);
-  assertIssuableTerms(order, context.now);
-  if (feeToken(order) !== context.settlementToken) fail('UnsupportedSettlementToken');
-  const asset = order.direction === DIRECTION.BUY ? order.tokenOut : order.tokenIn;
-  if (!context.approvedAssets.includes(asset)) fail('UnsupportedAsset');
-  if (order.policyRoot !== context.policy.root || order.policyVersion !== context.policy.version) {
-    fail('UnauthorizedPolicy');
   }
   return order;
 }

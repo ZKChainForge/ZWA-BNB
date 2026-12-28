@@ -4,7 +4,8 @@ Buy tokenized stocks and gold on BNB Chain with shielded ZEC, prove investor
 eligibility in zero knowledge, borrow against the holding, and prove a good
 repayment record to waive ZWA's fee.
 
-**Status: M00-R1, waiting for an independent re-audit.** This repository contains
+**Status: M00-R2. Group A is a freeze candidate, waiting for Mahesh's approval.
+Group B is provisional, and live fee waivers are disabled.** This repository contains
 shared interfaces, test vectors, tests, test models and a synthetic fixture API. It
 does not contain an order factory, a verifier, an eligibility circuit, an FHE
 implementation, a wallet integration or a deployment. Nothing here can move funds.
@@ -18,6 +19,7 @@ git submodule update --init
 npm ci
 npm test              # every check, in parallel
 npm run test:mutations  # breaks the code 191 ways; every one must be caught
+npm run check:deployment  # refuses to go on without a treasury address
 npm run fixture-api   # synthetic API on http://127.0.0.1:8787
 ```
 
@@ -38,20 +40,20 @@ npm run fixture-api   # synthetic API on http://127.0.0.1:8787
 Normative:
 
 - [Shared interfaces](docs/M00-SHARED-INTERFACES.md): conventions, API, how to change them
-- [Group A, trading](docs/M00-GROUP-A-TRADING.md): ready for freeze review
+- [Group A, trading](docs/M00-GROUP-A-TRADING.md): freeze candidate
 - [Group B, credit](docs/M00-GROUP-B-CREDIT.md): provisional
 - [M01 eligibility statement](docs/M01-ELIGIBILITY-STATEMENT.md): what the circuit must prove
 
 Current state:
 
-- [Team handoff](docs/M00-R1-TEAM-HANDOFF.md)
-- [Audit remediation](docs/M00-R1-AUDIT-REMEDIATION.md)
-- [Implementation report](docs/M00-R1-IMPLEMENTATION-REPORT.md)
-- [Test report](docs/M00-R1-TEST-REPORT.md)
+- [Team handoff](docs/M00-R1-TEAM-HANDOFF.md): from M00-R1, still valid
 - [Architecture](docs/M00-ARCHITECTURE.md)
 - [Threat model](docs/M00-THREAT-MODEL.md)
 
-History: [M00 implementation report](docs/M00-IMPLEMENTATION-REPORT.md),
+History: M00-R1 [remediation](docs/M00-R1-AUDIT-REMEDIATION.md),
+[implementation](docs/M00-R1-IMPLEMENTATION-REPORT.md) and
+[test report](docs/M00-R1-TEST-REPORT.md),
+[M00 implementation report](docs/M00-IMPLEMENTATION-REPORT.md),
 [M00 test report](docs/M00-TEST-REPORT.md), [M00 handoff](docs/M00-TEAM-HANDOFF.md),
 [audit evidence](docs/evidence/m00-audit/README.md).
 

@@ -1,4 +1,4 @@
-/** Fee application and clock rules. Expected values are typed in by hand. */
+/** Fee application, clock rules and gate constants. Expected values are typed in by hand. */
 import type { Hex, OrderV1 } from '@zwa/shared';
 
 const EVIDENCE = 'SYNTHETIC_TEST_VECTOR';
@@ -104,5 +104,24 @@ export function orderPolicyVectors(base: OrderV1) {
       clock('wrong chain', { now: expiry + 1, chainId: '56' }, 'WrongChain', 'WrongChain'),
       clock('wrong factory', { now: expiry + 1, factory: other }, 'WrongFactory', 'WrongFactory'),
     ],
+  };
+}
+
+/**
+ * Constants of the funding gate. Typed here by hand, so the code is tested against
+ * them. The selector is recomputed by Solidity, cast and Python.
+ */
+export function fundingGateVectors() {
+  return {
+    schema: 'zwa.funding-gate.v1',
+    evidence: EVIDENCE,
+    defaultOrderLifetimeSeconds: 7_200,
+    minQuoteRemainingSeconds: 600,
+    minSettlementSeconds: 1_200,
+    maxObservationAgeSeconds: 60,
+    verifyEligibilitySignature:
+      'verifyEligibility((uint256,address,uint8,address,address,uint256,uint256,uint256,address,address,uint64,bytes32,uint256,uint64),uint256,bytes)',
+    // Printed by `cast sig`, not by our own code.
+    verifyEligibilitySelector: '0xdb790981',
   };
 }

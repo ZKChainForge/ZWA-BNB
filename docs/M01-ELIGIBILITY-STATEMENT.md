@@ -1,9 +1,9 @@
 # M01 eligibility statement
 
 What the M01 circuit must prove. **This is a specification. No eligibility circuit,
-key or verifier exists.** `circuits/interface/order_public_inputs_v1.circom` is an
-interface-conformance circuit: it accepts any values in range and proves nothing
-about an investor.
+key or verifier exists.** `circuits/interface/order_public_inputs_v1.circom` is a
+range check for the interface: it accepts any values in range. It does not verify
+investor eligibility and proves nothing about an investor.
 
 ## Statement
 
@@ -19,6 +19,26 @@ about an investor.
 >    (`orderCommitmentHi`, `orderCommitmentLo`).
 
 All six parts are mandatory. A circuit that omits one is not an M01 circuit.
+
+## Public inputs
+
+| Index | Signal | Range | Where the adapter gets it |
+|---|---|---|---|
+| 0 | `credentialRoot` | 1 to r-1 | **Supplied by the prover.** Accepted only if the root registry accepts it now. |
+| 1 | `policyRoot` | 1 to r-1 | Derived: `order.policyRoot` |
+| 2 | `orderCommitmentHi` | 0 to 2^128-1 | Derived: `uint256(commitment) >> 128` |
+| 3 | `orderCommitmentLo` | 0 to 2^128-1 | Derived: `uint256(commitment) mod 2^128` |
+| 4 | `recipient` | 1 to 2^160-1 | Derived: `uint160(order.recipient)` |
+| 5 | `orderExpiry` | 1 to 2^64-1 | Derived: `order.expiry` |
+
+The caller passes three things: the order, `credentialRoot` and the proof. The order
+does not contain a credential root, so input 0 cannot be derived from it. The adapter
+takes input 0 from the caller and checks it against the root registry. It derives
+inputs 1 to 5 from the immutable order and never accepts any of those five from the
+caller. It also checks `policyRoot` together with `policyVersion` in the registry.
+
+This table and this paragraph are the same as in [Group A, section
+5](M00-GROUP-A-TRADING.md#5-eligibility-proof). A test compares them.
 
 ## Private inputs
 
@@ -78,16 +98,20 @@ for any value of it.
 **The full 256-bit commitment is kept.** The two limbs hold all 256 bits, so no two
 commitments share an encoding. Never reduce the digest modulo the field.
 
-**The circuit does not open the commitment.** It does not know that `recipient` and
-`orderExpiry` are the order's own. The adapter guarantees it by rebuilding all six
-inputs from one order. The adapter must never accept them from a caller.
+**The circuit does not open the commitment.** It does not know that `policyRoot`,
+`recipient` and `orderExpiry` are the order's own. The adapter guarantees it by
+deriving inputs 1 to 5 from one order.
+
+**The circuit does not know which credential root is genuine.** Anyone can build a
+tree and prove membership in it. The registry check on input 0 is what makes the
+statement mean anything, so the adapter must never skip it.
 
 ## Checked outside the circuit
 
 | Check | By |
 |---|---|
-| `credentialRoot` is accepted now | Registry |
-| (`policyRoot`, `policyVersion`) is current | Registry |
+| `credentialRoot`, supplied by the prover, is accepted now | Registry, asked by the adapter |
+| (`policyRoot`, `policyVersion`) is current | Registry, asked by the adapter |
 | Chain, factory, expiry, one execution | Factory |
 | `recipient` is the address that receives the asset | Factory |
 | Issuer facts are true | Nobody. The issuer is trusted. |
@@ -108,6 +132,7 @@ Each must fail at proof or constraint level, not only in the witness calculator.
 | Recipient not in the set | Rejected |
 | Credential expiring one second before the order | Rejected. Equal is accepted. |
 | Each of the six public inputs changed in turn after proving | Rejected |
+| Valid proof under a credential root that the registry never accepted, or retired | Rejected by the adapter |
 | Proof of one order used for another | Rejected |
 | `x + r` in place of any public input | Rejected by the adapter |
 | A path bit that is neither 0 nor 1, or an out-of-range attribute | Rejected |

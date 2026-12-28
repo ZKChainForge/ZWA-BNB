@@ -124,7 +124,11 @@ library CreditSnapshotV2Lib {
     }
 
     /// @notice keccak256 of the identifiers in order. Rejects zero and repeated ones.
-    /// @dev Quadratic. The FHE runtime limits an input proof to 255 handles anyway.
+    /// @dev Quadratic in the length of the WHOLE history, because there is one
+    ///      identifier per record. The limit of 255 handles per input proof does not
+    ///      bound it: a longer history uses several proofs. Measured locally: 5.4M gas
+    ///      for 255 identifiers, 82M for 1,000. Must be replaced or capped before use:
+    ///      docs/M00-GROUP-B-CREDIT.md, section 10.
     function inputsDigest(bytes32[] memory identifiers) internal pure returns (bytes32) {
         for (uint256 i = 0; i < identifiers.length; i++) {
             if (identifiers[i] == 0) revert MalformedEncryptedInputs();

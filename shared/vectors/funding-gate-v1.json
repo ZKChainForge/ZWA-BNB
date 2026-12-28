@@ -1,0 +1,10 @@
+{
+  "schema": "zwa.funding-gate.v1",
+  "evidence": "SYNTHETIC_TEST_VECTOR",
+  "defaultOrderLifetimeSeconds": 7200,
+  "minQuoteRemainingSeconds": 600,
+  "minSettlementSeconds": 1200,
+  "maxObservationAgeSeconds": 60,
+  "verifyEligibilitySignature": "verifyEligibility((uint256,address,uint8,address,address,uint256,uint256,uint256,address,address,uint64,bytes32,uint256,uint64),uint256,bytes)",
+  "verifyEligibilitySelector": "0xdb790981"
+}

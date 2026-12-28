@@ -11,7 +11,9 @@ library EligibilityInputsV1 {
 
     uint256 internal constant COUNT = 6;
 
-    /// @dev Always rebuild the inputs from the order. Never accept them from a caller.
+    /// @dev Input 0 is supplied by the prover. The adapter must accept it only if the
+    ///      root registry accepts it now. Inputs 1 to 5 are derived from the order
+    ///      here. Never accept those five from a caller.
     function pack(OrderV1 memory order, uint256 credentialRoot)
         internal
         pure

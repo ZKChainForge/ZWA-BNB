@@ -2,7 +2,8 @@
 
 Normative for tests, and **provisional**. V01 (real market behaviour) and A01
 (real Zama runtime) may both change it. Do not deploy anything that depends on it.
-See [Shared interfaces](M00-SHARED-INTERFACES.md) for conventions.
+**Every live fee waiver is disabled** until [section 10](#10-before-any-live-waiver)
+is met. See [Shared interfaces](M00-SHARED-INTERFACES.md) for conventions.
 
 Version 2 replaces version 1, which was withdrawn before use. Version 1 could not
 represent a repaid loan without a deadline, had no opening time, and said nothing
@@ -179,7 +180,9 @@ thresholds are the ones agreed for version 1.
 
 - At least 3 counted loans, else `INSUFFICIENT_HISTORY`.
 - Eligible if `5 * onTime >= 4 * total`, which is 80%.
-- At most 1,000,000 records, which keeps the products within 32 bits.
+- At most 1,000,000 records. **This is an arithmetic bound only.** It keeps the
+  products within 32 bits. It is not a measured or supported FHE workload, and
+  nobody has shown that a history anywhere near this size can be processed.
 
 | Record | Counts as |
 |---|---|
@@ -220,7 +223,8 @@ unknown, so it can count against the borrower and never for them.
 
 ### Proposed scoring changes, not adopted
 
-These need a decision by Mahesh and a new policy version. None is implemented.
+These need a decision by Mahesh and a new policy version. None is implemented, and
+M00-R2 did not change that.
 
 1. Count an adverse outcome below the minimum principal, once it exceeds a dust
    limit.
@@ -282,3 +286,63 @@ ZWABorrowerConsentV2(uint256 chainId,address registry,address account,bytes32 bo
 ```
 
 `typeHashes` in `credit-v2.json` holds the hash of the first seven.
+
+## 10. Before any live waiver
+
+`LIVE_WAIVERS_ENABLED` is `false`. While it is, no LIVE response can report a waiver
+as available or applied, and `assertLiveConfig` refuses a configuration that turns
+waivers on. Borrowing at the standard fee needs none of this.
+
+All seven must be met. `waiverRequirements` in `shared/interface-groups.json` records
+the state. Meeting them enables nothing by itself: Mahesh decides.
+
+| Id | Requirement | Met |
+|---|---|---|
+| V01 | Market feasibility, by Vikram | No |
+| A01 | Genuine Zama runtime feasibility, by Akshay: a real encrypt, compute and decrypt run | No |
+| ENROLLMENT | Authenticated borrower enrollment | No |
+| OUTCOMES | Authentic and complete finalized loan outcomes | No |
+| INPUT_BINDING | Verified encrypted-input binding | No |
+| CONSUMPTION | Authenticated eligibility consumption | No |
+| ISSUER_TRUST | Issuer governance and a finality trust model | No |
+
+### Known gaps that a later milestone must close
+
+Neither is fixed in M00-R2. Each is an acceptance requirement: the milestone is not
+done until the evidence exists.
+
+**G1. Consent does not cover what the API says it covers.** Before A02 and A07.
+
+- The API schema says that consent covers one borrower commitment **and one policy
+  version**. The fixture service stores and checks consent by commitment only. It
+  accepts `policyVersion` and never compares it, so consent to one policy would also
+  serve the next.
+- `ZWABorrowerConsentV2` is a different consent. It covers linking an account to a
+  commitment, and says nothing about a credit check or a policy.
+- Accept when: the scope is decided and written down once; consent is stored and
+  checked with exactly that scope; a request under another policy version is refused
+  without new consent; withdrawal is tested; and the user is shown the same scope.
+
+**G2. The duplicate check costs quadratic gas.** Before A03 and A06.
+
+- `CreditSnapshotV2.inputsDigest` compares every pair of identifiers. There is one
+  identifier per record of the **whole** history, excluded records included, and the
+  Solidity code has no limit of its own.
+- Measured on a local EVM with synthetic identifiers. Only this function, no FHE:
+
+  | Identifiers | Gas |
+  |---|---|
+  | 50 | 213,434 |
+  | 100 | 836,719 |
+  | 255 | 5,375,167 |
+  | 500 | 20,587,935 |
+  | 1,000 | 82,190,242 |
+  | 2,000 | 328,438,820 |
+
+- A borrower with a long history could therefore lose the credit check for good.
+  Ordinary borrowing is not affected.
+- Accept when: the check is linear, for example by requiring sorted identifiers or
+  another way to show that they differ, or a record limit is enforced on chain;
+  the limit comes from measurements on the real FHE runtime in A01; and a test at
+  that limit stays inside a stated gas budget. Say what happens to a borrower whose
+  history is longer.

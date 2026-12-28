@@ -43,6 +43,8 @@ Do not edit another owner's files. Ask for the change instead.
   files.
 - Fail closed: missing or invalid evidence means no trade authorization and no
   fee waiver. It must never block a refund or ordinary borrowing.
+- `authorizeFunding` is the only rule that allows a payment instruction. Never build
+  one, or set `canFund`, anywhere else.
 - Never add a condition or a parameter to the refund rule.
 - Call a credit verifier only through `CreditVerifierCallV2`, never `try/catch`.
 - Never build a way around an asset issuer's restriction, or reactivate a retired

@@ -19,8 +19,10 @@ library OrderPolicyV1 {
     uint256 internal constant MAX_LIFETIME = 1 days;
     uint256 internal constant MIN_LIFETIME = 30 minutes;
 
-    /// @notice Must hold before anyone is shown an address to pay.
-    /// @dev An address can be funded before the factory ever sees the order, so
+    /// @notice The order-local part of what must hold before anyone is asked to pay.
+    /// @dev Necessary, never sufficient. The complete rule is `authorizeFunding` in
+    ///      shared/src/funding-gate.ts, which also needs chain state and a quote.
+    ///      An address can be funded before the factory ever sees the order, so
     ///      this protects customers off chain. NEVER call it from a refund: an
     ///      order that breaks it must still be refundable after expiry.
     function requireIssuable(OrderV1 memory o, uint256 timestamp) internal pure {

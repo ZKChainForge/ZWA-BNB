@@ -19,8 +19,10 @@ interface IEligibilityVerifierV1 {
     /// @dev Callers MUST compare the return value with this function's selector.
     ///      A bare "did not revert" check would accept an address whose fallback
     ///      function silently succeeds.
-    ///      The implementation takes the whole order and derives every public
-    ///      input itself, so a caller cannot supply inconsistent ones.
+    ///      `credentialRoot` is public input 0. The prover supplies it, and the
+    ///      implementation checks it against the root registry. It derives inputs
+    ///      1 to 5 from the order itself, so a caller cannot supply inconsistent
+    ///      ones, and checks the order's policy root and version in the registry.
     /// @param proof abi.encode(uint256[2] a, uint256[2][2] b, uint256[2] c): 256
     ///        bytes, with G2 coordinates in the order the EVM pairing precompile expects.
     /// @return magic `IEligibilityVerifierV1.verifyEligibility.selector`

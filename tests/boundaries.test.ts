@@ -53,6 +53,30 @@ test('no ZK setup artifacts are present in the source tree', () => {
   assert.deepEqual(all.filter((f) => /\.(zkey|ptau|wtns|r1cs)$/.test(f)), []);
 });
 
+test('no treasury address is written down, only the name of the setting', () => {
+  assert.match(read('.env.example'), /^ZWA_TREASURY_ADDRESS=$/m);
+  for (const path of [...release, ...files('scripts'), ...files('contracts/script')]) {
+    for (const line of read(path).split('\n')) {
+      if (/treasury/i.test(line)) assert.doesNotMatch(line, /0x[0-9a-fA-F]{40}/, path);
+    }
+  }
+});
+
+test('only the gate creates funding, and only liveOrderResponse shows it', () => {
+  const allowed = ['shared/src/funding-gate.ts', 'shared/src/api/live-order.ts', 'shared/src/api/schemas.ts'];
+  for (const path of release.filter((file) => /\.tsx?$/.test(file) && !allowed.includes(file))) {
+    const code = read(path).replace(/\/\*[\s\S]*?\*\//g, '');
+    assert.doesNotMatch(code, /canFund:(?!\s*false\b)/, path);
+    assert.doesNotMatch(code, /provider:\s*'(NEAR_INTENTS_1CLICK|DIRECT_TOKEN_TRANSFER)'/, path);
+    assert.doesNotMatch(code, /assertIssuable\(/, path);
+  }
+});
+
+test('the refund rule does not know the funding gate, roots, proofs or verifiers', () => {
+  const imports = read('shared/src/order-policy.ts').match(/from '[^']+'/g);
+  assert.deepEqual(imports, ["from './encoding.ts'", "from './errors.ts'", "from './fees.ts'", "from './order.ts'", "from './order.ts'"]);
+});
+
 test('test-only reference contracts are never used outside tests', () => {
   const reference = files('contracts/test/conformance/reference');
   assert.ok(reference.length >= 3);

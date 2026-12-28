@@ -1,6 +1,6 @@
 # Group A: trading interfaces
 
-Normative. Status: **ready for freeze review**. See
+Normative. Status: **freeze candidate**, with the corrections of M00-R2. See
 [Shared interfaces](M00-SHARED-INTERFACES.md) for conventions. No factory,
 registry, verifier or adapter contract exists yet. The contracts under
 `contracts/test/conformance/reference/` are test models, not candidates for deployment.
@@ -74,15 +74,19 @@ Code: `shared/src/order-policy.ts`, `shared/solidity/OrderPolicyV1.sol`.
 Vectors: `order-policy-v1.json`. These are three separate checks. None of them
 changes the encoding.
 
+**Passing the issue rules does not allow anyone to ask for money.** They are the
+order-local part of the [funding gate](#11-funding-gate), which is the one complete
+rule for that.
+
 | | Issue | Execute | Refund |
 |---|---|---|---|
-| Who | Service and client, before showing an address | Factory | Factory |
+| Who | Client and service at creation, and the funding gate | Factory | Factory |
 | Structure, chain, factory | Yes | Yes | Yes |
 | Clock | `now + 30 min <= expiry <= now + 24 h` | `now <= expiry` | `now > expiry`, or already executed |
 | Fee ceiling | BUY fee fits. SELL ceiling covers the fee at `minOutput`. | Fee rules, section 6 | No |
 | SELL refund address | `refundTo` equals `recipient` | No | No |
-| Token list, cap, pause | Yes | Yes | **Never** |
-| Policy, credential root, proof | Current policy | Yes | **Never** |
+| Token list, cap, pause | Funding gate | Yes | **Never** |
+| Policy, credential root, proof, verifier | Funding gate | Yes | **Never** |
 | Trading adapter | No | Yes | **Never** |
 | Executed before | No | Must be false | Read only to open the path early |
 
@@ -126,14 +130,20 @@ Code: `shared/src/proof-inputs.ts`, `shared/solidity/EligibilityInputsV1.sol`,
 `circuits/interface/order_public_inputs_v1.circom`.
 Vectors: `proof-inputs-v1.json`. Unchanged since the audit.
 
-| Index | Signal | Range | Source |
+| Index | Signal | Range | Where the adapter gets it |
 |---|---|---|---|
-| 0 | `credentialRoot` | 1 to r-1 | Chosen by the prover, checked against the registry |
-| 1 | `policyRoot` | 1 to r-1 | `order.policyRoot` |
-| 2 | `orderCommitmentHi` | 0 to 2^128-1 | `uint256(commitment) >> 128` |
-| 3 | `orderCommitmentLo` | 0 to 2^128-1 | `uint256(commitment) mod 2^128` |
-| 4 | `recipient` | 1 to 2^160-1 | `uint160(order.recipient)` |
-| 5 | `orderExpiry` | 1 to 2^64-1 | `order.expiry` |
+| 0 | `credentialRoot` | 1 to r-1 | **Supplied by the prover.** Accepted only if the root registry accepts it now. |
+| 1 | `policyRoot` | 1 to r-1 | Derived: `order.policyRoot` |
+| 2 | `orderCommitmentHi` | 0 to 2^128-1 | Derived: `uint256(commitment) >> 128` |
+| 3 | `orderCommitmentLo` | 0 to 2^128-1 | Derived: `uint256(commitment) mod 2^128` |
+| 4 | `recipient` | 1 to 2^160-1 | Derived: `uint160(order.recipient)` |
+| 5 | `orderExpiry` | 1 to 2^64-1 | Derived: `order.expiry` |
+
+The caller passes three things: the order, `credentialRoot` and the proof. The order
+does not contain a credential root, so input 0 cannot be derived from it. The adapter
+takes input 0 from the caller and checks it against the root registry. It derives
+inputs 1 to 5 from the immutable order and never accepts any of those five from the
+caller. It also checks `policyRoot` together with `policyVersion` in the registry.
 
 Five logical inputs use six scalars. A Keccak digest often exceeds the BN254
 field, so it is split. Reducing it modulo r would let different digests share one
@@ -141,9 +151,9 @@ representation. `policyVersion` is bound through the commitment and checked with
 `policyRoot` in the registry.
 
 The circuit in `circuits/interface/` constrains every range above, including the
-nonzero ones. **It is an interface-conformance circuit. It proves nothing about an
-investor.** [The M01 statement](M01-ELIGIBILITY-STATEMENT.md) defines what the
-real circuit must prove.
+nonzero ones. **It is a range check for the interface. It does not verify investor
+eligibility and proves nothing about an investor.** [The M01
+statement](M01-ELIGIBILITY-STATEMENT.md) defines what the real circuit must prove.
 
 ### Verifier adapter
 
@@ -152,8 +162,8 @@ delivers the verifier for V06.
 
 - `proof` is `abi.encode(uint256[2] a, uint256[2][2] b, uint256[2] c)`, 256 bytes,
   with G2 coordinates in the order the pairing precompile expects.
-- The adapter rebuilds all six public inputs from the order. It never accepts them
-  from the caller.
+- Public inputs as in the table above: `credentialRoot` from the prover and checked
+  in the registry, the other five derived from the order.
 - Success returns the function's own selector. Callers must compare it.
 
 | Required rejection | How | Error |
@@ -207,7 +217,12 @@ Vectors: `fees-v1.json`, `fee-application-v1.json`.
   below the market lowers the ceiling and pays less than 0.20%. They carry the
   slippage risk in return. Closing this needs a price reference, which is V04's
   decision.
-- **Open.** The fee recipient address is not named yet. It is needed before V04.
+- **Treasury.** Fees go to one dedicated address, set at deployment. No address is
+  written in this repository, and there is no default. The contract that pays fees
+  calls `ProtocolFeesV1.requireTreasury` in its constructor and in any setter. It
+  refuses zero, the factory and the settlement token. `npm run check:deployment`
+  must pass before any deployment, and `assertLiveConfig` compares the configured
+  treasury with the one the contracts use. A refund never reads the treasury.
 
 ## 7. Root registry
 
@@ -234,7 +249,8 @@ must pass `contracts/test/conformance/suites/RootRegistryConformance.sol`.
   `PolicyRootPublished`, `PolicyRootRetired`.
 - **What the registry cannot see.** It holds roots, not leaves, so it cannot tell a
   removal from an addition. The publisher runs `assertAdditionsOnly` first and is
-  trusted for the answer. If in doubt, use the revocation function.
+  trusted for the answer. If in doubt, use the revocation function. "Authenticated"
+  below means signed by the credential publisher after that check.
 - **Remaining window.** A revoked credential stays usable until the revocation
   transaction is on chain.
 
@@ -323,3 +339,96 @@ Code: `shared/src/order-state.ts`.
 - `providerUpdate(state, status)` gives a defined answer for every state and every
   1Click status. A late payment on an expired order leads to a refund. A status
   that cannot belong to the order is reported and not applied.
+
+## 11. Funding gate
+
+Code: `shared/src/funding-gate.ts`, `shared/src/api/live-order.ts`.
+Vectors: `funding-gate-v1.json`.
+
+`authorizeFunding` is the **only** rule that allows ZWA to ask a customer for money.
+It runs for every response, on fresh chain state, and it creates the payment
+instruction itself. It needs all of these:
+
+| # | Condition | Refused with |
+|---|---|---|
+| 1 | Valid canonical order | The order's own error |
+| 2 | Supported network, and an RPC endpoint on that network | `UnsupportedNetwork`, `WrongChain` |
+| 3 | Approved factory | `WrongFactory` |
+| 4 | Chain state at most 60 seconds from now | `StaleObservation` |
+| 5 | Approved init-code hash, equal to `factory.initCodeHash()` | `InvalidInitCodeHash`, `InitCodeHashMismatch` |
+| 6 | CREATE2 destination recomputed here, equal to `factory.orderAddress(order)` | `DestinationMismatch` |
+| 7 | Exactly one approved market for this direction and token pair, and it is open | `UnsupportedMarket`, `MarketNotOpen` |
+| 8 | `exactInput` within the cap of that market | `OrderCapExceeded` |
+| 9 | Protocol not paused | `ProtocolPaused` |
+| 10 | Not executed, and in state `AWAITING_PAYMENT` | `AlreadyExecuted`, `OrderNotAwaitingPayment` |
+| 11 | The issue rules of section 3: lifetime, fee ceiling, SELL refund address | `ExpiryTooSoon`, `ExpiryTooFar`, `FeeExceedsMax`, `MaxFeeTooLow`, `SellRefundNotRecipient` |
+| 12 | (`policyRoot`, `policyVersion`) authorized now | `UnauthorizedPolicy` |
+| 13 | No replacement proof required | `ReplacementProofRequired` |
+| 14 | The approved verifier accepts the current proof of this order now | `WrongVerifier`, `EligibilityUnavailable`, `EligibilityNotVerified` |
+| 15 | The credential root of that proof is accepted now | `CredentialRootNotAccepted` |
+| 16 | Route, owner and ZEC refund address equal the stored funding request | `FundingRequestConflict`, `WrongFundingRoute` |
+| 17 | BUY: the quote pays exactly `exactInput` of `tokenIn` to the recomputed address and returns ZEC to the stored address | `QuoteRequired`, `QuoteMismatch` |
+| 18 | BUY: the quote is open for at least 10 minutes, and ends at least 20 minutes before the order expires | `QuoteExpiresTooSoon`, `QuoteOutlivesOrder` |
+
+- **It fails closed.** A value that is missing, unreadable or old refuses.
+- **The API cannot go around it.** `liveOrderResponse` is the only way to build a
+  LIVE order response. It accepts an authorization that this module made, for the
+  same order, once, within 60 seconds. A copy, an old one or an invented one is
+  refused with `FundingNotAuthorized`.
+- **An address is an instruction too.** Anyone can pay an order address, so an
+  unfunded order shows it only together with an authorized instruction.
+- **Nobody is asked twice.** Once a deposit is seen, the instruction is gone.
+- **The minimum lifetime counts from the gate.** An order created with exactly 30
+  minutes cannot be funded once any time has passed. Clients propose two hours,
+  which leaves 90 minutes to prove and pay.
+- **The cap** is measured on `exactInput`, in units of `tokenIn`, separately for each
+  direction. A SELL cap on `minOutput` would be the seller's own choice.
+- **Known limit.** A customer cannot check that a 1Click deposit address belongs to
+  the quote. For a ZEC-funded BUY the service is trusted for that address.
+
+### New funding and recovery are different questions
+
+| | New funding | Recovery of money already sent |
+|---|---|---|
+| Rule | `authorizeFunding` | `assertRefundable`, `requireRefundable` |
+| Reads | Everything in the table above | The order, the chain, the factory, the clock and the execution record |
+| Pause, retired root, lost verifier, closed market | Refuses | **No effect** |
+| Destination | Order address, or the 1Click deposit address | `order.refundTo`. ZEC that 1Click returns goes to the stored ZEC address. |
+| API | `canFund` and `funding` | `refund` and the order address, without an authorization |
+
+A gate that closes after a customer paid takes nothing away. The order executes if
+the factory still allows it, and is refundable after its expiry if not.
+
+## 12. Approved parameters
+
+Approved by Mahesh for M00-R2. A test or vector pins every number.
+
+| Parameter | Value |
+|---|---|
+| Shortest order lifetime | 30 minutes |
+| Default order lifetime | 2 hours, **subject to the measured time of the real route** |
+| Longest order lifetime | 24 hours |
+| SELL refund destination | The committed, authorized `recipient` |
+| Trading fee | 20 basis points |
+| Lending fee | 50 basis points |
+| Treasury | Dedicated and configurable. **Not named yet. No deployment without it.** |
+| Root grace | Zero by default. At most one hour, for an authenticated additions-only rotation. |
+
+| Root role | May | May not |
+|---|---|---|
+| Credential publisher | Publish credential roots, and revoke | Publish policies |
+| Policy publisher | Publish and retire policy roots | Publish credential roots |
+| Emergency guardian | Pause new funding and execution. Retire credential and policy roots. | Publish any root, or grant any credential authorization |
+
+- A revocation retires every affected root in the same transaction. Those are all
+  earlier credential roots, because each still proves the revoked credential.
+- A retired root never returns.
+- A pause by the guardian stops funding and execution. It never stops a refund.
+- **Not decided: who may end a pause.** The approval gives the guardian the power to
+  pause and does not mention resuming. V02 and V03 need the answer. Until then,
+  assume that the guardian cannot resume.
+
+**Required of V04.** Measure the execution cost on the actual supported route, on a
+fork and then on the real network, before anyone fixes an execution gas budget. This
+document sets none. The measurement also decides whether the default lifetime and the
+split of 10 and 20 minutes in condition 18 are workable.

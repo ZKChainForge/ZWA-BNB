@@ -6,12 +6,12 @@ import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { after, test } from 'node:test';
-import { keccakUtf8, LOAN_FEE_BPS, TRADE_FEE_BPS } from '@zwa/shared';
+import { checksumAddress, keccakUtf8, LOAN_FEE_BPS, PROBE_INIT_CODE_HASH, TRADE_FEE_BPS } from '@zwa/shared';
 import type { Hex } from '@zwa/shared';
-import { assertLiveConfig, PROBE_INIT_CODE_HASH } from '../service/src/live-config.ts';
+import { assertLiveConfig } from '../service/src/live-config.ts';
 import type { LiveConfig } from '../service/src/live-config.ts';
 import { REDACTED, redact, redactText } from '../service/src/redact.ts';
-import { loadVectors, rejectsWith } from './helpers.ts';
+import { rejectsWith } from './helpers.ts';
 
 // ---------------------------------------------------------- configuration
 
@@ -22,9 +22,9 @@ const good: LiveConfig = {
   chainId: '97',
   factory: address('factory'),
   initCodeHash: HASH,
-  observed: { chainId: '97', initCodeHash: HASH },
+  observed: { chainId: '97', initCodeHash: HASH, treasury: address('fees') },
   settlementToken: address('usdt'),
-  feeRecipient: address('fees'),
+  treasury: address('fees'),
   policyRoot: '12345',
   tradeFeeBps: 20,
   loanFeeBps: 50,
@@ -38,24 +38,28 @@ test('a complete live configuration is accepted', () => {
   assert.equal(BigInt(good.loanFeeBps), LOAN_FEE_BPS);
 });
 
-test('the probe hash in the guard is the one in the vectors', () => {
-  assert.equal(PROBE_INIT_CODE_HASH, loadVectors('create2-v1.json').probeInitCodeHash);
-});
-
 const EMPTY = 'c5d2460186f7233c927e7db2dcc703c0e500b653ca82273b7bfad8045d85a470';
+/** The same wrong address in the configuration and in the contracts. */
+const treasury = (value: Hex) => ({ treasury: value, observed: { ...good.observed, treasury: value } });
 const unsafe: [string, object][] = [
   ['fixture mode', { mode: 'FIXTURE' }],
   ['missing mode', { mode: undefined }],
   ['unsupported chain', { chainId: '1', observed: { ...good.observed, chainId: '1' } }],
   ['RPC on another chain', { observed: { ...good.observed, chainId: '56' } }],
-  ['test probe init code', { initCodeHash: PROBE_INIT_CODE_HASH, observed: { chainId: '97', initCodeHash: PROBE_INIT_CODE_HASH } }],
-  ['empty init code', { initCodeHash: `0x${EMPTY}`, observed: { chainId: '97', initCodeHash: `0x${EMPTY}` } }],
+  ['test probe init code', { initCodeHash: PROBE_INIT_CODE_HASH, observed: { ...good.observed, initCodeHash: PROBE_INIT_CODE_HASH } }],
+  ['empty init code', { initCodeHash: `0x${EMPTY}`, observed: { ...good.observed, initCodeHash: `0x${EMPTY}` } }],
   ['factory with other init code', { observed: { ...good.observed, initCodeHash: keccakUtf8('x') } }],
   ['synthetic factory', { factory: `0x${'fa'.repeat(20)}` }],
   ['zero factory', { factory: `0x${'00'.repeat(20)}` }],
   ['precompile as factory', { factory: `0x${'00'.repeat(19)}09` }],
-  ['missing fee recipient', { feeRecipient: undefined }],
-  ['fee recipient equal to the factory', { feeRecipient: good.factory }],
+  ['settlement token equal to the factory', { settlementToken: good.factory }],
+  ['missing treasury', { treasury: undefined }],
+  ['empty treasury', { treasury: '' }],
+  ['zero treasury', { treasury: `0x${'00'.repeat(20)}` }],
+  ['synthetic treasury', { treasury: `0x${'fe'.repeat(20)}` }],
+  ['treasury equal to the factory', treasury(good.factory)],
+  ['treasury equal to the settlement token', treasury(good.settlementToken)],
+  ['contracts that pay another treasury', { observed: { ...good.observed, treasury: address('x') } }],
   ['zero policy root', { policyRoot: '0' }],
   ['other trade fee', { tradeFeeBps: 21 }],
   ['other loan fee', { loanFeeBps: 0 }],
@@ -66,6 +70,31 @@ for (const [name, patch] of unsafe) {
     rejectsWith('UnsafeLiveConfig', () => assertLiveConfig({ ...good, ...patch } as LiveConfig));
   });
 }
+
+test('a deployment is refused until a valid treasury is configured', () => {
+  const script = fileURLToPath(new URL('../scripts/check-deployment-config.ts', import.meta.url));
+  const token = checksumAddress(address('usdt'));
+  const run = (env: Record<string, string>) =>
+    spawnSync(process.execPath, [script], { encoding: 'utf8', env: { PATH: process.env['PATH'], ...env } });
+  const accepted = run({ ZWA_SETTLEMENT_TOKEN: token, ZWA_TREASURY_ADDRESS: checksumAddress(address('fees')) });
+  assert.equal(accepted.status, 0, accepted.stderr);
+  assert.ok(accepted.stdout.includes(address('fees')));
+  for (const [name, value] of [
+    ['missing', undefined],
+    ['empty', ''],
+    ['zero', `0x${'00'.repeat(20)}`],
+    ['placeholder', checksumAddress(`0x${'fe'.repeat(20)}`)],
+    ['settlement token', token],
+    ['no checksum', address('fees')],
+  ] as const) {
+    const refused = run({
+      ZWA_SETTLEMENT_TOKEN: token,
+      ...(value === undefined ? {} : { ZWA_TREASURY_ADDRESS: value }),
+    });
+    assert.equal(refused.status, 1, name);
+    assert.match(refused.stderr, /^deployment refused: /, name);
+  }
+});
 
 // -------------------------------------------------------------- redaction
 

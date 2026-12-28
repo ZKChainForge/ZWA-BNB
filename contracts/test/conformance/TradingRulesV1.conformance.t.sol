@@ -48,6 +48,10 @@ contract TradingHarness {
         return ProtocolFeesV1.loanDisbursement(principal, bps, waived);
     }
 
+    function requireTreasury(address treasury, address factory, address token) external pure {
+        ProtocolFeesV1.requireTreasury(treasury, factory, token);
+    }
+
     function requireIssuable(OrderV1 calldata o, uint256 timestamp) external pure {
         OrderPolicyV1.requireIssuable(o, timestamp);
     }
@@ -144,6 +148,18 @@ contract TradingRulesV1ConformanceTest is VectorReader {
         h.fee(1, 10_001);
         vm.expectRevert(ProtocolFeesV1.InvalidAmount.selector);
         h.loan(0, 50, false);
+    }
+
+    function test_TreasuryMustBeADedicatedAddress() public {
+        address treasury = makeAddr("treasury");
+        address factory = makeAddr("factory");
+        address token = makeAddr("token");
+        h.requireTreasury(treasury, factory, token);
+        address[3] memory wrong = [address(0), factory, token];
+        for (uint256 i = 0; i < wrong.length; i++) {
+            vm.expectRevert(ProtocolFeesV1.InvalidTreasury.selector);
+            h.requireTreasury(wrong[i], factory, token);
+        }
     }
 
     function test_BuyFeeMustFitTheCeiling() public {
@@ -265,6 +281,20 @@ contract TradingRulesV1ConformanceTest is VectorReader {
 
     // ----------------------------------------------------------- selectors
 
+    /// @dev The funding gate compares the verifier's answer with this selector.
+    function test_GateVectorMatchesTheVerifierInterface() public view {
+        string memory gate = vm.readFile("shared/vectors/funding-gate-v1.json");
+        bytes4 selector = IEligibilityVerifierV1.verifyEligibility.selector;
+        string memory signature = vm.parseJsonString(gate, ".verifyEligibilitySignature");
+        assertEq(selector, bytes4(keccak256(bytes(signature))));
+        assertEq(abi.encodePacked(selector), vm.parseJsonBytes(gate, ".verifyEligibilitySelector"));
+        assertEq(
+            vm.parseJsonUint(gate, ".minQuoteRemainingSeconds")
+                + vm.parseJsonUint(gate, ".minSettlementSeconds"),
+            OrderPolicyV1.MIN_LIFETIME
+        );
+    }
+
     /// @dev Selectors are part of the frozen ABI.
     function test_FrozenSelectors() public pure {
         string memory order =
@@ -326,11 +356,42 @@ contract TestAdapter is ITestAdapter {
     }
 }
 
+/// @dev CHECKS NO PROOF. Answers as an adapter would, or fails in a chosen way.
+contract TestVerifier is IEligibilityVerifierV1 {
+    enum Mode {
+        ACCEPT,
+        REJECT,
+        WRONG_ANSWER,
+        BURN_GAS
+    }
+    Mode public mode;
+
+    function setMode(Mode mode_) external {
+        mode = mode_;
+    }
+
+    function verifyEligibility(OrderV1 calldata, uint256, bytes calldata)
+        external
+        view
+        returns (bytes4)
+    {
+        if (mode == Mode.REJECT) revert InvalidProof();
+        if (mode == Mode.WRONG_ANSWER) return 0xffffffff;
+        while (mode == Mode.BURN_GAS) {}
+        return IEligibilityVerifierV1.verifyEligibility.selector;
+    }
+
+    function verificationKeyHash() external pure returns (bytes32) {
+        return keccak256("no key exists");
+    }
+}
+
 /// @notice Finding M2: what may block an execution must never block a refund.
 contract RefundIndependenceTest is VectorReader {
     TestOrderFactory internal factory;
     TestRootRegistry internal registry;
     TestAdapter internal adapter;
+    TestVerifier internal verifier;
     TestToken internal tokenIn;
     OrderV1 internal order;
     uint256 internal constant CREDENTIAL_ROOT = 777;
@@ -342,6 +403,8 @@ contract RefundIndependenceTest is VectorReader {
         adapter = new TestAdapter();
         tokenIn = new TestToken();
         factory.set(adapter, false);
+        verifier = new TestVerifier();
+        factory.setVerifier(verifier);
 
         order = _order(vm.readFile("shared/vectors/order-policy-v1.json"), ".clockOrder");
         order.factory = address(factory);
@@ -364,19 +427,22 @@ contract RefundIndependenceTest is VectorReader {
         factory.allow(order.tokenOut, false);
         adapter.setBroken(true);
         factory.set(adapter, true);
+        factory.setVerifier(IEligibilityVerifierV1(makeAddr("no code here")));
     }
 
     function test_EachFailureStopsExecutionButNotTheRefund() public {
         uint256 clean = vm.snapshotState();
-        for (uint256 i = 0; i < 6; i++) {
+        for (uint256 i = 0; i < 10; i++) {
             if (i == 0) registry.retireCredentialRootsThrough(1, "x");
             else if (i == 1) registry.retirePolicyRoot(1, "x");
             else if (i == 2) factory.allow(order.tokenIn, false);
             else if (i == 3) factory.allow(order.tokenOut, false);
             else if (i == 4) adapter.setBroken(true);
-            else factory.set(adapter, true);
+            else if (i == 5) factory.set(adapter, true);
+            else if (i == 6) factory.setVerifier(IEligibilityVerifierV1(makeAddr("no code")));
+            else verifier.setMode(TestVerifier.Mode(i - 6));
             vm.expectRevert();
-            factory.execute(order, CREDENTIAL_ROOT, "");
+            factory.execute{gas: 2_000_000}(order, CREDENTIAL_ROOT, "");
             assertEq(tokenIn.balanceOf(factory.orderAddress(order)), order.exactInput);
             vm.warp(uint256(order.expiry) + 1);
             assertEq(factory.refund(order), order.exactInput);

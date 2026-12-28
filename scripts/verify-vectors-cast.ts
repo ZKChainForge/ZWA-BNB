@@ -67,6 +67,14 @@ for (const v of create2.orders) {
     expect(`${v.name} address`, `0x${(await cast('keccak', preimage)).slice(-40)}`, v.predicted);
   });
 }
+const gate = load('funding-gate-v1.json');
+job(async () =>
+  expect(
+    'verifier selector',
+    await cast('sig', gate.verifyEligibilitySignature),
+    gate.verifyEligibilitySelector,
+  ),
+);
 for (const [i, v] of credit.records.entries()) {
   const { outcome, ...event } = v.record;
   job(async () => {

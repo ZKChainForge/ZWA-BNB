@@ -1,6 +1,6 @@
 {
   "name": "zwa-bnb",
-  "version": "0.2.0-m00-r1",
+  "version": "0.2.0-m00-r2",
   "private": true,
   "type": "module",
   "description": "ZWA Protocol for BNB Chain. M00: shared interfaces, vectors and fixtures only.",
@@ -20,6 +20,7 @@
     "vectors:check": "node scripts/generate-vectors.ts --check",
     "groups": "node scripts/interface-groups.ts",
     "groups:check": "node scripts/interface-groups.ts --check",
+    "check:deployment": "node scripts/check-deployment-config.ts",
     "check:secrets": "node scripts/check-secrets.ts",
     "fixture-api": "node service/src/fixture-server.ts"
   },

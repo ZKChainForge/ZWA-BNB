@@ -3,6 +3,20 @@
 Replaces the [M00 handoff](M00-TEAM-HANDOFF.md). **Do not start on this version until
 Mahesh confirms that the re-audit passed and names a commit.**
 
+**Update from M00-R2.** The tasks below are still right. In addition:
+
+- `authorizeFunding` is now the only rule for asking a customer for money. Passing
+  `requireIssuable` alone is not enough. [Group A, section
+  11](M00-GROUP-A-TRADING.md#11-funding-gate).
+- V02: three separate roles. [Section 12](M00-GROUP-A-TRADING.md#12-approved-parameters).
+- V04: call `ProtocolFeesV1.requireTreasury`, and measure the execution gas on the real
+  route before anyone fixes a gas budget.
+- V06: the adapter takes the credential root from the prover and checks it in the
+  registry. It derives the other five inputs. [Section
+  5](M00-GROUP-A-TRADING.md#5-eligibility-proof).
+- A01, A02, A03, A06, A07: two gaps to close. [Group B, section
+  10](M00-GROUP-B-CREDIT.md#10-before-any-live-waiver).
+
 Read `AGENTS.md`, [Shared interfaces](M00-SHARED-INTERFACES.md) and the document of
 your group. Then:
 

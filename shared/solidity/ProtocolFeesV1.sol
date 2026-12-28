@@ -9,10 +9,23 @@ library ProtocolFeesV1 {
     error InvalidFeeBps();
     error FeeExceedsMax();
     error InsufficientOutput();
+    error InvalidTreasury();
 
     uint256 internal constant BPS_DENOMINATOR = 10_000;
     uint256 internal constant TRADE_FEE_BPS = 20; // 0.20%, approved in M00-R1
     uint256 internal constant LOAN_FEE_BPS = 50; // 0.50%, approved in M00-R1
+
+    /// @notice Call it wherever the treasury is set: in the constructor and in any setter.
+    /// @dev The treasury is configuration, supplied at deployment. This library names
+    ///      no address. Only an execution may read it, never a refund.
+    function requireTreasury(address treasury, address factory, address settlementToken)
+        internal
+        pure
+    {
+        if (treasury == address(0) || treasury == factory || treasury == settlementToken) {
+            revert InvalidTreasury();
+        }
+    }
 
     function fee(uint256 amount, uint256 bps) internal pure returns (uint256) {
         if (amount > type(uint128).max) revert InvalidAmount();

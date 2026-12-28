@@ -9,24 +9,23 @@ import {
   parseAddress,
   parseFieldRoot,
   parseNonzeroBytes32,
+  PROBE_INIT_CODE_HASH,
+  SUPPORTED_CHAIN_IDS,
   TRADE_FEE_BPS,
   ZwaError,
 } from '@zwa/shared';
 import type { Hex } from '@zwa/shared';
-
-/** keccak256 of the test probe in shared/vectors/create2-v1.json. */
-export const PROBE_INIT_CODE_HASH: Hex =
-  '0xfb9fb2e46931e8f1035a5e589b31d7d69ea44e15806b1c71dfee37cebbbf6b16';
 
 export interface LiveConfig {
   mode: 'LIVE';
   chainId: '56' | '97';
   factory: Hex;
   initCodeHash: Hex;
-  /** eth_chainId and the factory's own initCodeHash(), read at startup. */
-  observed: { chainId: string; initCodeHash: string };
+  /** Read from the chain at startup. `treasury` is where the contracts send fees. */
+  observed: { chainId: string; initCodeHash: string; treasury: string };
   settlementToken: Hex;
-  feeRecipient: Hex;
+  /** Dedicated fee treasury. Mahesh supplies it; there is no default. */
+  treasury: Hex;
   policyRoot: string;
   tradeFeeBps: number;
   loanFeeBps: number;
@@ -47,16 +46,26 @@ function realAddress(value: unknown, name: string): Hex {
   return address;
 }
 
+/**
+ * The fee treasury, checked before anything is deployed and again at startup. A
+ * missing, malformed or placeholder address refuses. So does an address that
+ * already has another job, because fees sent there would be mixed or stranded.
+ */
+export function assertTreasury(value: unknown, otherAddresses: readonly Hex[]): Hex {
+  const treasury = realAddress(value, 'treasury');
+  if (otherAddresses.includes(treasury)) refuse('the treasury must be a dedicated address');
+  return treasury;
+}
+
 export function assertLiveConfig(config: LiveConfig): void {
   if (config.mode !== 'LIVE') refuse('mode must be LIVE');
-  if (config.chainId !== '56' && config.chainId !== '97') refuse('unsupported chain');
+  if (!SUPPORTED_CHAIN_IDS.includes(config.chainId)) refuse('unsupported chain');
   if (config.observed.chainId !== config.chainId) refuse('the RPC endpoint serves another chain');
-  const addresses = [
-    realAddress(config.factory, 'factory'),
-    realAddress(config.settlementToken, 'settlementToken'),
-    realAddress(config.feeRecipient, 'feeRecipient'),
-  ];
-  if (new Set(addresses).size !== addresses.length) refuse('addresses must differ');
+  const factory = realAddress(config.factory, 'factory');
+  const settlementToken = realAddress(config.settlementToken, 'settlementToken');
+  if (factory === settlementToken) refuse('addresses must differ');
+  const treasury = assertTreasury(config.treasury, [factory, settlementToken]);
+  if (config.observed.treasury !== treasury) refuse('the contracts pay fees to another address');
   const hash = parseNonzeroBytes32(config.initCodeHash, 'UnsafeLiveConfig');
   if (hash === EMPTY_CODE_HASH || hash === PROBE_INIT_CODE_HASH) refuse('placeholder init code');
   if (config.observed.initCodeHash !== hash) refuse('the factory uses other init code');

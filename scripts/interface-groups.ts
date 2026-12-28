@@ -15,7 +15,17 @@ const root = fileURLToPath(new URL('..', import.meta.url));
 const path = `${root}shared/interface-groups.json`;
 export interface Manifest {
   schema: string;
-  groups: Record<string, { status: string; description: string; files: Record<string, string> }>;
+  groups: Record<
+    string,
+    {
+      status: string;
+      description: string;
+      /** Group B only: no live fee waiver before every requirement is met. */
+      liveWaiversEnabled?: boolean;
+      waiverRequirements?: { id: string; owner: string; requirement: string; met: boolean }[];
+      files: Record<string, string>;
+    }
+  >;
 }
 
 const manifest = JSON.parse(readFileSync(path, 'utf8')) as Manifest;

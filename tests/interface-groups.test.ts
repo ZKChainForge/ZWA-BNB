@@ -6,6 +6,7 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { dirname, join, normalize } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { test } from 'node:test';
+import { LIVE_WAIVERS_ENABLED } from '@zwa/shared';
 import type { Manifest } from '../scripts/interface-groups.ts';
 
 const ROOT = fileURLToPath(new URL('..', import.meta.url));
@@ -57,14 +58,22 @@ test('group A imports nothing from group B, the API or anything withdrawn', () =
   assert.ok(checked > 30);
 });
 
-test('group B is marked provisional, and nothing is marked approved here', () => {
+test('group B is provisional with every waiver requirement open, and nothing is marked approved here', () => {
   assert.equal(groups['B']?.status, 'PROVISIONAL');
+  const requirements = groups['B']?.waiverRequirements ?? [];
+  assert.deepEqual(
+    requirements.map(({ id }) => id),
+    ['V01', 'A01', 'ENROLLMENT', 'OUTCOMES', 'INPUT_BINDING', 'CONSUMPTION', 'ISSUER_TRUST'],
+  );
+  // Meeting them does not enable anything by itself. Mahesh decides.
+  assert.equal(groups['B']?.liveWaiversEnabled, LIVE_WAIVERS_ENABLED);
+  assert.ok(!LIVE_WAIVERS_ENABLED || requirements.every(({ met }) => met));
   for (const { status } of Object.values(groups)) assert.notEqual(status, 'FROZEN');
 });
 
 /**
- * SHA-256 at audited commit 47ce5d0. The audit verified these encodings, and
- * M00-R1 must not change them.
+ * SHA-256 at audited commit 47ce5d0. The audit verified these encodings, and no
+ * remediation may change them.
  */
 const AUDITED = {
   'shared/src/order.ts': '7119f6070f9d2615',
@@ -73,8 +82,6 @@ const AUDITED = {
   'shared/src/encoding.ts': '7c5fd6cdb034eacb',
   'shared/solidity/OrderV1.sol': '7c64109d715c47dd',
   'shared/solidity/OrderAddressV1.sol': '722ec9787cb9ac35',
-  'shared/solidity/EligibilityInputsV1.sol': 'cc4f62f8794fad1a',
-  'shared/solidity/IEligibilityVerifierV1.sol': '61ef607ac84db857',
   'shared/vectors/order-v1.json': '4e3a7efe20e80686',
   'shared/vectors/create2-v1.json': '5780e507354e33e8',
   'shared/vectors/proof-inputs-v1.json': '57fe8e1a6e550569',
@@ -85,6 +92,22 @@ const AUDITED = {
 test('encodings that passed the audit are byte-identical', () => {
   for (const [file, prefix] of Object.entries(AUDITED)) {
     assert.equal(sha256(file).slice(0, 16), prefix, file);
+  }
+});
+
+/**
+ * M00-R2 corrected a wrong comment about public input 0 in these two. The hash is
+ * of the audited file without comments, so the code itself is still the audited one.
+ */
+const AUDITED_CODE = {
+  'shared/solidity/EligibilityInputsV1.sol': '49dbe767c32db022',
+  'shared/solidity/IEligibilityVerifierV1.sol': '9d43fc496fac7b80',
+};
+
+test('the audited verifier interface changed in comments only', () => {
+  for (const [file, prefix] of Object.entries(AUDITED_CODE)) {
+    const code = read(file).replace(/\/\*[\s\S]*?\*\/|\/\/.*$/gm, '').replace(/\s+/g, ' ').trim();
+    assert.equal(createHash('sha256').update(code).digest('hex').slice(0, 16), prefix, file);
   }
 });
 

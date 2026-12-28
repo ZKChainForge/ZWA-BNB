@@ -6,8 +6,8 @@ form of the same rules.
 
 | Group | Covers | Status | Document |
 |---|---|---|---|
-| **A, trading** | Order schema, commitment, CREATE2 address, proof inputs, root registry, fees, trading and refund rules, funding request, API authorization | **Ready for freeze review.** Not frozen until Mahesh approves it after the re-audit. | [Group A](M00-GROUP-A-TRADING.md) |
-| **B, credit** | Borrower commitment, loan terms and outcomes, repayment record and snapshot, encrypted-input authentication, eligibility result | **Provisional.** May change when V01 and A01 report. | [Group B](M00-GROUP-B-CREDIT.md) |
+| **A, trading** | Order schema, commitment, CREATE2 address, proof inputs, root registry, fees, trading and refund rules, funding request, **funding gate**, API authorization | **Freeze candidate.** Approved with conditions by the M00-R1 re-audit. M00-R2 addresses them. Not frozen until Mahesh approves a commit. | [Group A](M00-GROUP-A-TRADING.md) |
+| **B, credit** | Borrower commitment, loan terms and outcomes, repayment record and snapshot, encrypted-input authentication, eligibility result | **Provisional.** May change when V01 and A01 report. Live waivers are disabled. | [Group B](M00-GROUP-B-CREDIT.md) |
 | M01 | What the eligibility circuit must prove | Specification only. No circuit exists. | [M01 statement](M01-ELIGIBILITY-STATEMENT.md) |
 
 `shared/interface-groups.json` lists every shared file, its group and its
@@ -76,11 +76,22 @@ reason.
   null. A fixture that names a transaction does not validate.
 - `LIVE`: `orderContradictions` rejects a body that disagrees with itself, such
   as COMPLETED without a receipt, or funding shown for a rejected proof.
-  `canFund` is true only in `AWAITING_PAYMENT` with an accepted proof.
+  `canFund` is true only in an order response that shows a payment instruction, and
+  `liveOrderResponse` shows one only with an authorization from the [funding
+  gate](M00-GROUP-A-TRADING.md#11-funding-gate). It is `false` in every other
+  response. `AWAITING_PAYMENT` with `funding: null` means that the order waits and
+  the gate refuses for now.
+- No LIVE response can report a fee waiver while [Group B, section
+  10](M00-GROUP-B-CREDIT.md#10-before-any-live-waiver) is open.
 
 **Before a service may run live**, `assertLiveConfig` must pass. It refuses
 placeholder addresses, the test init code, an RPC endpoint on another chain, a
-factory with other init code, unapproved fees, and any credit waiver.
+factory with other init code, unapproved fees, a missing, shared or unexpected
+treasury, and any credit waiver.
+
+**Before any deployment**, `npm run check:deployment` must pass. It refuses to
+continue without a treasury address. It reads only the environment, and it does not
+prove that anybody controls the address: that needs a test payment, with approval.
 
 ## Changing an interface
 

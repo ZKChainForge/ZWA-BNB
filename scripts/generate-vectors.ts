@@ -12,7 +12,7 @@
  */
 import { readFileSync, writeFileSync } from 'node:fs';
 import { creditVectors } from './vectors/credit-v2.ts';
-import { feeApplicationVectors, orderPolicyVectors } from './vectors/order-policy.ts';
+import { feeApplicationVectors, fundingGateVectors, orderPolicyVectors } from './vectors/order-policy.ts';
 import {
   BN254_SCALAR_FIELD,
   encodeOrder,
@@ -386,6 +386,7 @@ const files: Record<string, unknown> = {
   'fees-v1.json': feeVectors,
   'fee-application-v1.json': feeApplicationVectors(validOrders),
   'order-policy-v1.json': orderPolicyVectors(base),
+  'funding-gate-v1.json': fundingGateVectors(),
   'credit-v2.json': creditVectors,
 };
 const check = process.argv.includes('--check');

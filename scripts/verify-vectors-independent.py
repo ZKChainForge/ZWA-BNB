@@ -241,5 +241,12 @@ for x in q['clock']:
     eq('execute ' + x['name'], x['execute'], domain or ('AlreadyExecuted' if x['executed'] else 'OrderExpired' if over else ''))
     eq('refund ' + x['name'], x['refund'], domain or ('' if x['executed'] or over else 'RefundNotOpen'))
 
+# The verifier takes the whole order, then the credential root, then the proof.
+g = load('funding-gate-v1.json')
+SIG = 'verifyEligibility((uint256,address,uint8,address,address,uint256,uint256,uint256,address,address,uint64,bytes32,uint256,uint64),uint256,bytes)'
+eq('verifier signature', g['verifyEligibilitySignature'], SIG)
+eq('verifier selector', g['verifyEligibilitySelector'], '0x' + keccak(SIG.encode())[:4].hex())
+eq('gate time split', g['minQuoteRemainingSeconds'] + g['minSettlementSeconds'], q['minLifetimeSeconds'])
+
 print(f'independent python: {ok} matched, {bad} mismatched')
-sys.exit(bool(bad) or ok < 257)  # fewer matches means a check was lost
+sys.exit(bool(bad) or ok < 260)  # fewer matches means a check was lost

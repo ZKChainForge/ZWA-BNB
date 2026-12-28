@@ -7,6 +7,7 @@ import {OrderPolicyV1} from "@zwa/shared/OrderPolicyV1.sol";
 import {ProtocolFeesV1} from "@zwa/shared/ProtocolFeesV1.sol";
 import {IOrderFactoryV1} from "@zwa/shared/IOrderFactoryV1.sol";
 import {IRootRegistryV1} from "@zwa/shared/IRootRegistryV1.sol";
+import {IEligibilityVerifierV1} from "@zwa/shared/IEligibilityVerifierV1.sol";
 
 interface ITestToken {
     function balanceOf(address) external view returns (uint256);
@@ -27,12 +28,13 @@ contract TestOrderAccount {
     }
 }
 
-/// @notice TEST ONLY. A model with a fake adapter and NO PROOF VERIFICATION, used to
-///         show that the shared refund and execution rules work together. It is not
-///         the V03 to V05 contract and must never be deployed.
+/// @notice TEST ONLY. A model with a fake adapter and a test verifier that CHECKS NO
+///         PROOF, used to show that the shared refund and execution rules work
+///         together. It is not the V03 to V05 contract and must never be deployed.
 contract TestOrderFactory is IOrderFactoryV1 {
     IRootRegistryV1 public immutable REGISTRY;
     ITestAdapter public adapter;
+    IEligibilityVerifierV1 public verifier;
     bool public paused;
     mapping(address token => bool) public allowed;
     mapping(bytes32 commitment => uint64) public executedAt;
@@ -43,6 +45,10 @@ contract TestOrderFactory is IOrderFactoryV1 {
 
     function set(ITestAdapter adapter_, bool paused_) external {
         (adapter, paused) = (adapter_, paused_);
+    }
+
+    function setVerifier(IEligibilityVerifierV1 verifier_) external {
+        verifier = verifier_;
     }
 
     function allow(address token, bool yes) external {
@@ -64,7 +70,7 @@ contract TestOrderFactory is IOrderFactoryV1 {
         }
     }
 
-    function execute(OrderV1 calldata order, uint256 credentialRoot, bytes calldata)
+    function execute(OrderV1 calldata order, uint256 credentialRoot, bytes calldata proof)
         external
         returns (uint256 amountOut)
     {
@@ -77,6 +83,11 @@ contract TestOrderFactory is IOrderFactoryV1 {
         uint64 until = REGISTRY.credentialRootAcceptedUntil(credentialRoot);
         require(until != 0 && block.timestamp <= until, "credential root");
         executedAt[id] = uint64(block.timestamp); // before any external call
+        require(
+            verifier.verifyEligibility(order, credentialRoot, proof)
+                == IEligibilityVerifierV1.verifyEligibility.selector,
+            "proof"
+        );
         uint256 fee;
         TestOrderAccount account = _account(order);
         account.send(ITestToken(order.tokenIn), address(adapter), order.exactInput);

@@ -15,6 +15,7 @@
     "test:solidity": "forge test",
     "test:cast": "node scripts/verify-vectors-cast.ts",
     "test:independent": "python3 -I scripts/verify-vectors-independent.py",
+    "test:mutations": "node scripts/mutation/run.ts",
     "vectors": "node scripts/generate-vectors.ts",
     "vectors:check": "node scripts/generate-vectors.ts --check",
     "groups": "node scripts/interface-groups.ts",

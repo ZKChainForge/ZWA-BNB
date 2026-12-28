@@ -46,6 +46,7 @@ Normative:
 
 Current state:
 
+- [Publication checklist](docs/M00-R2-PUBLICATION-CHECKLIST.md)
 - [Team handoff](docs/M00-R1-TEAM-HANDOFF.md): from M00-R1, still valid
 - [Architecture](docs/M00-ARCHITECTURE.md)
 - [Threat model](docs/M00-THREAT-MODEL.md)
@@ -64,4 +65,5 @@ built for the Colosseum hackathon on Zcash. No code from it has been copied
 here. The design of the eligibility statement follows it, as described in the
 implementation report.
 
-No licence has been selected for this repository yet.
+No licence has been selected for this repository yet. Until then, nobody else may use
+it. See the [publication checklist](docs/M00-R2-PUBLICATION-CHECKLIST.md).

@@ -1,8 +1,9 @@
 # M00-R1 implementation report
 
 Date: 28 December 2026. Baseline `47ce5d04e9ad7770d31ac876e5927ce8eb877462`. Local
-branch `m00-r1-remediation`. No remote is configured. Nothing was pushed, merged,
-deployed, signed or broadcast.
+branch `m00-r1-remediation`. The remote `origin` is the public repository
+`https://github.com/Maheshsiddu29/ZWA-bnb.git`, added after the remediation and still
+empty. Nothing was pushed, merged, deployed, signed or broadcast.
 
 **Result:** 22 of 22 findings are addressed: 21 RESOLVED, and L1 DEFERRED in part. An
 independent re-audit has not happened yet, so M00 stays **unapproved**.

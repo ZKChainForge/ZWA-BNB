@@ -1,0 +1,55 @@
+control npm test exit 0
+R caught                             order: swap recipient/refund words
+R caught                             order: expiry off by one
+R caught                             order: integer range off by one
+R caught                             order: allow nonce reuse
+R caught                             order: skip chain check
+R caught                             create2: wrong prefix
+R caught                             proof: swap limbs
+R caught                             credit oracle: strict threshold
+R caught                             credit oracle: minimum two loans
+R caught                             credit: assume 6 decimals
+R caught                             credit: skip source-head check
+R caught                             credit: accept any issuer
+R caught                             waiver: skip authenticity
+R caught                             waiver: allow nonce replay
+R caught                             waiver: accept stale head
+R caught                             service: 1Click SUCCESS funds order
+R caught                             fixture claims verified proof
+R caught                             sol: reorder struct fields
+R caught                             sol: drop amount limit
+R caught                             sol: truncate a limb
+R caught                             sol: change loan fee
+R caught                             circuit: unconstrained limb
+R caught                             circuit: swap public signals
+R caught                             vector digest altered
+R caught                             private key committed
+A SURVIVED full npm test             sol: LATE accepted with dueAt=0
+A SURVIVED full npm test             ts: LATE accepted with dueAt=0
+A SURVIVED full npm test             waiver: drop offer-expiry check
+A SURVIVED full npm test             waiver: result expiry off by one
+A caught                             waiver: drop offerId check
+A caught                             waiver: drop loanTermsHash check
+A SURVIVED full npm test             snapshot: finality off by one
+A SURVIVED full npm test             snapshot: drop record cap
+A caught                             snapshot: drop source-count check
+A SURVIVED full npm test             snapshot: drop per-record policy check
+A SURVIVED full npm test             schema: LIVE waiver without READY result
+A caught                             schema: fixture canFund may be true
+A SURVIVED full npm test             schema: fixture loans may carry unsigned calls
+A SURVIVED full npm test             schema: fixture may show refund tx
+A SURVIVED full npm test             server: production guard removed
+A SURVIVED full npm test             server: listens on all interfaces
+A caught                             sol: drop refund sink check
+A caught                             sol: SELL fee compared with input leg
+A caught                             sol: policy root allows modulus
+A caught                             sol: record digest drops log index
+A caught                             sol: result digest omits type hash
+A caught                             circuit: recipient range 161 bits
+A caught                             circuit: expiry range 63 bits
+A caught                             circuit: policy root nonzero check removed
+A SURVIVED full npm test             circuit: range by assert instead of constraint
+A SURVIVED full npm test             secret: bare hex key in source
+R 25 mutations; 25 caught; 0 survived; 0 setup errors
+A 26 mutations; 12 caught; 14 survived; 0 setup errors
+51s

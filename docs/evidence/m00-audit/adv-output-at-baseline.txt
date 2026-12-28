@@ -1,0 +1,93 @@
+## A. SELL fee ceiling versus price improvement
+sell gross=100000000000000000000 (minOutput 99e18, maxFee 0.2e18)          => 200000000000000000
+sell gross=100000000000000000500 (minOutput 99e18, maxFee 0.2e18)          => REJECT FeeExceedsMax
+sell gross=101000000000000000000 (minOutput 99e18, maxFee 0.2e18)          => REJECT FeeExceedsMax
+sell gross=110000000000000000000 (minOutput 99e18, maxFee 0.2e18)          => REJECT FeeExceedsMax
+## B. expiry
+expiry = 2^64-1 accepted                                                   => "0x83240f3a8ca63eda2cd6e7af4bbe45af2505dccd961146a24da78a28040e9350"
+  expired in year 9999?                                                    => false
+## C. loan due date
+LoanTerms dueAt=0                                                          => REJECT InvalidDueAt: must be nonzero
+LoanOutcome outcome=1 dueAt=0                                              => REJECT InconsistentOutcome: ON_TIME requires closedAt <= due
+LoanOutcome outcome=2 dueAt=0                                              => REJECT InconsistentOutcome: LATE requires closedAt > dueAt
+LoanOutcome outcome=3 dueAt=0                                              => "0x037849b68e1dfa42c7dc3cfb58ae07d92a5da325d03e2ef08e71c3eab
+LoanOutcome outcome=4 dueAt=0                                              => "0x378886355a8857bd4fdbc572c5a92a1d98a9fcc30f73c653eeae8d46b
+outcome fields                                                             => sourceChainId,sourceContract,loanId,borrowerCommitment,principalToken,principal,outcome,dueAt,closedAt,sequence
+snapshot fields                                                            => consumerChainId,consumerContract,sourceChainId,sourceContract,borrowerCommitment,snapshotVersion,policyVersion,recordCount,historyHead,recordsDigest,finalizedBlockNumber,finalizedBlockHash,issuedAt
+## D. snapshot acceptance
+baseline accepted                                                          => 4
+issuer invents every txHash/blockHash/logIndex/recordVersion               => "4 accepted"
+issuer claims finalizedBlockNumber=2^64-1, records at block 2^64-2         => "4 accepted"
+issuedAt=1 (1970) and issuedAt=2^64-1                                      => [4,4]
+honest complete history containing one loan in another token               => REJECT UnapprovedPrincipalToken
+50 DEFAULTs just under 100 USDT + 3 on-time 100 USDT loans                 => "ELIGIBLE"
+1 DEFAULT of 1,000,000 USDT + 4 on-time 100 USDT loans                     => "ELIGIBLE"
+## E. waiver binding / replay
+baseline                                                                   => {"waived":true}
+replay result on terms with changed chainId                                => {"waived":false,"reason":"WrongLoanTerms"}
+replay result on terms with changed lender                                 => {"waived":false,"reason":"WrongLoanTerms"}
+replay result on terms with changed offerId                                => {"waived":false,"reason":"WrongOffer"}
+replay result on terms with changed marketId                               => {"waived":false,"reason":"WrongLoanTerms"}
+replay result on terms with changed borrower                               => {"waived":false,"reason":"WrongLoanTerms"}
+replay result on terms with changed collateralToken                        => {"waived":false,"reason":"WrongLoanTerms"}
+replay result on terms with changed collateralAmount                       => {"waived":false,"reason":"WrongLoanTerms"}
+replay result on terms with changed loanToken                              => {"waived":false,"reason":"WrongLoanTerms"}
+replay result on terms with changed principal                              => {"waived":false,"reason":"WrongLoanTerms"}
+replay result on terms with changed protocolFeeBps                         => {"waived":false,"reason":"WrongLoanTerms"}
+replay result on terms with changed dueAt                                  => {"waived":false,"reason":"WrongLoanTerms"}
+replay result on terms with changed offerExpiry                            => {"waived":false,"reason":"WrongLoanTerms"}
+consumer expects different borrowerCommitment                              => {"waived":false,"reason":"WrongBorrower"}
+consumer expects different sourceChainId                                   => {"waived":false,"reason":"WrongSource"}
+consumer expects different sourceContract                                  => {"waived":false,"reason":"WrongSource"}
+consumer expects different sourceRecordVersion                             => {"waived":false,"reason":"StaleRecordVersion"}
+consumer expects different sourceHistoryHead                               => {"waived":false,"reason":"StaleHistory"}
+consumer expects different policyVersion                                   => {"waived":false,"reason":"WrongPolicyVersion"}
+consumer expects different destinationChainId                              => {"waived":false,"reason":"WrongDestination"}
+consumer expects different destinationVerifier                             => {"waived":false,"reason":"WrongDestination"}
+terms on chain 56, destinationChainId 97 (hash matches)                    => {"waived":true}
+now == result.expiry                                                       => {"waived":true}
+## F. order state and 1Click
+AWAITING_ELIGIBILITY + 1Click KNOWN_DEPOSIT_TX                             => REJECT IllegalTransition: AWAITING_ELIGIBILITY + DEPOSIT_SEEN
+AWAITING_ELIGIBILITY + 1Click PROCESSING                                   => REJECT IllegalTransition: AWAITING_ELIGIBILITY + CONVERSION_STARTED
+AWAITING_ELIGIBILITY + 1Click REFUNDED                                     => REJECT IllegalTransition: AWAITING_ELIGIBILITY + REFUND_REQUIRED
+AWAITING_ELIGIBILITY + 1Click FAILED                                       => REJECT IllegalTransition: AWAITING_ELIGIBILITY + UNRECOVERABLE_ERROR
+EXPIRED + 1Click KNOWN_DEPOSIT_TX                                          => REJECT IllegalTransition: EXPIRED + DEPOSIT_SEEN
+EXPIRED + 1Click PROCESSING                                                => REJECT IllegalTransition: EXPIRED + CONVERSION_STARTED
+EXPIRED + 1Click REFUNDED                                                  => REJECT IllegalTransition: EXPIRED + REFUND_REQUIRED
+EXPIRED + 1Click FAILED                                                    => REJECT IllegalTransition: EXPIRED + UNRECOVERABLE_ERROR
+REFUNDED + 1Click KNOWN_DEPOSIT_TX                                         => REJECT IllegalTransition: REFUNDED + DEPOSIT_SEEN
+REFUNDED + 1Click PROCESSING                                               => REJECT IllegalTransition: REFUNDED + CONVERSION_STARTED
+REFUNDED + 1Click REFUNDED                                                 => REJECT IllegalTransition: REFUNDED + REFUND_REQUIRED
+REFUNDED + 1Click FAILED                                                   => REJECT IllegalTransition: REFUNDED + UNRECOVERABLE_ERROR
+FAILED + 1Click KNOWN_DEPOSIT_TX                                           => REJECT IllegalTransition: FAILED + DEPOSIT_SEEN
+FAILED + 1Click PROCESSING                                                 => REJECT IllegalTransition: FAILED + CONVERSION_STARTED
+FAILED + 1Click REFUNDED                                                   => REJECT IllegalTransition: FAILED + REFUND_REQUIRED
+FAILED + 1Click FAILED                                                     => REJECT IllegalTransition: FAILED + UNRECOVERABLE_ERROR
+COMPLETED + 1Click KNOWN_DEPOSIT_TX                                        => REJECT IllegalTransition: COMPLETED + DEPOSIT_SEEN
+COMPLETED + 1Click PROCESSING                                              => REJECT IllegalTransition: COMPLETED + CONVERSION_STARTED
+COMPLETED + 1Click REFUNDED                                                => REJECT IllegalTransition: COMPLETED + REFUND_REQUIRED
+COMPLETED + 1Click FAILED                                                  => REJECT IllegalTransition: COMPLETED + UNRECOVERABLE_ERROR
+FUNDED + 1Click KNOWN_DEPOSIT_TX                                           => REJECT IllegalTransition: FUNDED + DEPOSIT_SEEN
+FUNDED + 1Click PROCESSING                                                 => REJECT IllegalTransition: FUNDED + CONVERSION_STARTED
+FUNDED + 1Click FAILED                                                     => REJECT IllegalTransition: FUNDED + UNRECOVERABLE_ERROR
+## G. API
+same order, different ZEC refund address                                   => 200 same order: true; any refund address in response: false
+SELL order without a ZEC refund address                                    => {"code":"INVALID_REQUEST","message":"zcashRefundAddress: Invalid input: expected string, received undefined"}
+replacement proof for a FUNDED order (root rotated)                        => {"code":"ILLEGAL_STATE","message":"This order is not awaiting eligibility."}
+LIVE COMPLETED, no execution, no receipt                                   => true
+LIVE COMPLETED, execution.finalized=false                                  => true
+LIVE eligibility REJECTED, canFund=true, funding shown                     => true
+LIVE orderCommitment that is not the hash of order                         => true
+LIVE credit view with standardBorrowingAvailable=false (market paused)     => false
+LIVE credit view with standardBorrowingAvailable=true                      => true
+## H. decimals
+100 whole tokens at 0 decimals                                             => 100
+100 whole tokens at 6 decimals                                             => 100000000
+100 whole tokens at 8 decimals                                             => 10000000000
+100 whole tokens at 18 decimals                                            => 100000000000000000000
+100 whole tokens at 30 decimals                                            => 100000000000000000000000000000000
+100 whole tokens at 31 decimals                                            => REJECT InvalidDecimals
+100 whole tokens at 6.5 decimals                                           => REJECT InvalidDecimals
+250-token loan fee at 6 decimals                                           => 1250000
+250-token loan fee at 8 decimals                                           => 125000000
+250-token loan fee at 18 decimals                                          => 1250000000000000000

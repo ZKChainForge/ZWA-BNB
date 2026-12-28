@@ -1,0 +1,12 @@
+[profile.default]
+src = "src"
+test = "test"
+out = "out"
+cache_path = "cache"
+libs = []
+remappings = ["@zwa/shared/=/private/tmp/claude-501/s/731732943717/scratchpad/audit/clean/shared/solidity/", "forge-std/=/private/tmp/claude-501/s/731732943717/scratchpad/audit/clean/contracts/lib/forge-std/src/"]
+allow_paths = ["/private/tmp/claude-501/s/731732943717/scratchpad/audit/clean"]
+solc_version = "0.8.39"
+evm_version = "cancun"
+optimizer = true
+optimizer_runs = 200

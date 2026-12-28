@@ -1,0 +1,28 @@
+No files changed, compilation skipped
+
+Ran 1 test for test/Adv.t.sol:RedeployTest
+[PASS] test_SameSaltRedeploysAfterSameTxSelfdestruct() (gas: 431330)
+Suite result: ok. 1 passed; 0 failed; 0 skipped; 
+
+Ran 5 tests for test/Adv.t.sol:AdvTest
+[PASS] testFuzz_EveryFieldBound(uint256) (runs: 256, μ: 26656, ~: 26678)
+[PASS] test_RepaidWithoutDueDateHasNoOutcome() (gas: 37276)
+[PASS] test_SolidityAcceptsOutcomesTypeScriptRejects() (gas: 10932)
+Logs:
+  0x9ab4639aea082d3b44c82ef81c1549135705ad7cad5cbab824d63f727640049d
+
+[PASS] test_TryCatchClaim() (gas: 6615975)
+Logs:
+  good | loan opens per spec try/catch: true | low-level staticcall: true
+  reverts | loan opens per spec try/catch: true | low-level staticcall: true
+  burns gas | loan opens per spec try/catch: true | low-level staticcall: true
+  wrong magic | loan opens per spec try/catch: true | low-level staticcall: true
+  NO CODE | loan opens per spec try/catch: false | low-level staticcall: true
+  SILENT FALLBACK | loan opens per spec try/catch: false | low-level staticcall: true
+  SHORT RETURN | loan opens per spec try/catch: false | low-level staticcall: true
+  DIRTY bytes4 | loan opens per spec try/catch: false | low-level staticcall: true
+
+[PASS] test_UnboundedExpiryIsNeverRefundable() (gas: 19814)
+Suite result: ok. 5 passed; 0 failed; 0 skipped; 
+
+Ran 2 test suites: 6 tests passed, 0 failed, 0 skipped (6 total tests)

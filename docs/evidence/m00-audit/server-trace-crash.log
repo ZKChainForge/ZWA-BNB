@@ -1,0 +1,11 @@
+FIXTURE API on http://127.0.0.1:8787 (synthetic data, funding disabled)
+node:internal/deps/undici/undici:12434
+              throw new TypeError(`'${method}' HTTP method is unsupported.`);
+                    ^
+
+TypeError: 'TRACE' HTTP method is unsupported.
+    at new Request (node:internal/deps/undici/undici:12434:21)
+    at Server.<anonymous> (file:///private/tmp/claude-501/s/731732943717/scratchpad/audit/clean/service/src/fixture-server.ts:33:5)
+    at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+
+Node.js v24.24.0

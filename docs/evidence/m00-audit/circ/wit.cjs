@@ -1,0 +1,11 @@
+const fs=require('fs');const R=21888242871839275222246405745257275088548364400416034343698204186575808495617n;
+const p=JSON.parse(fs.readFileSync('../clean/shared/vectors/proof-inputs-v1.json'));const N=p.names;
+(async()=>{const c=await require('./wc.cjs')(fs.readFileSync('order_public_inputs_v1_main_js/order_public_inputs_v1_main.wasm'));
+const go=async(l,a)=>{try{const w=await c.calculateWitness(Object.fromEntries(N.map((n,i)=>[n,a[i]])),true);console.log(l.padEnd(66),'ACCEPTED');return w}catch(e){console.log(l.padEnd(66),'rejected')}};
+const b=p.orders[0].inputs;const m=(i,v)=>b.map((x,j)=>i===j?String(v):x);
+const w=await go('valid vector',b);fs.writeFileSync('w.json',JSON.stringify(w.map(String)));
+await go('recipient = 0 (spec range is 1..2^160-1)',m(4,0));await go('orderExpiry = 0 (spec range is 1..2^64-1)',m(5,0));
+await go('recipient unrelated to the commitment',m(4,12345));await go('expiry unrelated to the commitment',m(5,42));
+await go('policyRoot chosen by the prover',m(1,777));await go('credentialRoot chosen by the prover',m(0,888));
+await go('all six arbitrary: 1,1,0,0,0,0',['1','1','0','0','0','0']);
+await go('credentialRoot = r (aliases to 0)',m(0,R));await go('hi = r-1',m(2,R-1n));await go('lo = -1 mod r',m(3,R-1n));})();

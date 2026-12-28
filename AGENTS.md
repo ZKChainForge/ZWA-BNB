@@ -12,13 +12,20 @@ Do not edit another owner's files. Ask for the change instead.
 
 ## Shared interfaces
 
-- `docs/M00-SHARED-INTERFACES.md` is normative. TypeScript, Solidity and
-  circuits must agree with it and with `shared/vectors/`.
-- V1 encodings are frozen once Mahesh approves M00. A change to a field, its
-  order, type, range or meaning needs a V2 name, new vectors and agreement from
-  all three owners. Never edit a vector to make a test pass.
+- `docs/M00-SHARED-INTERFACES.md`, and the Group A, Group B and M01 documents it
+  links to, are normative. TypeScript, Solidity and circuits must agree with them
+  and with `shared/vectors/`.
+- **Group A (trading)** freezes when Mahesh approves it. From then on a change to a
+  field, its order, type, range or meaning needs a new version name, new vectors
+  and agreement from all three owners.
+- **Group B (credit) is provisional** until V01 and A01 report. Do not deploy
+  anything that depends on it, and do not enable a waiver.
+- `shared/interface-groups.json` pins every shared file by hash. Update it in the
+  same commit as the change, and say why. Never edit a vector to make a test pass.
 - Do not modify `contracts/test/conformance/`. If it fails, the code is wrong or
-  the interface needs a version bump.
+  the interface needs a version bump. The contracts in its `reference/` folder are
+  test models. Do not deploy or copy them.
+- Never edit `docs/evidence/`. It is the record of an audit.
 
 ## Needs Mahesh's explicit approval every time
 
@@ -36,8 +43,13 @@ Do not edit another owner's files. Ask for the change instead.
   files.
 - Fail closed: missing or invalid evidence means no trade authorization and no
   fee waiver. It must never block a refund or ordinary borrowing.
+- Never add a condition or a parameter to the refund rule.
+- Call a credit verifier only through `CreditVerifierCallV2`, never `try/catch`.
+- Never build a way around an asset issuer's restriction, or reactivate a retired
+  root.
 - Do not add co-author or attribution lines to commits.
 
 ## Before committing
 
-Run `npm test`. Every line must say PASS.
+Run `npm test`. Every line must say PASS. After changing a rule or its tests, also
+run `npm run test:mutations`. Every mutation must be caught.

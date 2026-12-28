@@ -1,5 +1,8 @@
 # M00 team handoff
 
+> **Historical.** This document is superseded. It names withdrawn version 1 credit types and recommends
+> `try/catch`, which is wrong. **Use the [M00-R1 team handoff](M00-R1-TEAM-HANDOFF.md).**
+
 Read [Shared interfaces](M00-SHARED-INTERFACES.md) and `AGENTS.md` first. Start
 only after Mahesh approves M00 and gives you a baseline commit.
 

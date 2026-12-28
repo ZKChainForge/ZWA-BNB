@@ -1,8 +1,8 @@
 # M00 architecture
 
-Most of this describes the target system. **In M00 only the shared interfaces,
-vectors and a synthetic fixture API exist.** Nothing below has been run end to
-end on BNB Chain.
+Updated in M00-R1. Most of this describes the target system. **Only the shared
+interfaces, vectors, test models and a synthetic fixture API exist.** Nothing below
+has been run end to end on BNB Chain.
 
 ## Full flow
 
@@ -48,6 +48,7 @@ stateDiagram-v2
   [*] --> AWAITING_ELIGIBILITY
   AWAITING_ELIGIBILITY --> AWAITING_PAYMENT
   AWAITING_ELIGIBILITY --> EXPIRED
+  AWAITING_ELIGIBILITY --> REFUND_PENDING
   AWAITING_PAYMENT --> PAYMENT_DETECTED
   AWAITING_PAYMENT --> EXPIRED
   PAYMENT_DETECTED --> CONVERSION_PENDING
@@ -64,7 +65,7 @@ stateDiagram-v2
 ```
 
 This shows the main paths. The complete table is in
-[Shared interfaces](M00-SHARED-INTERFACES.md#11-order-states).
+[Group A](M00-GROUP-A-TRADING.md#10-order-states).
 
 ## Decisions
 
@@ -77,11 +78,17 @@ This shows the main paths. The complete table is in
 | 5 | Verifier takes the order, not a list of signals | The caller cannot supply signals that disagree with the order. |
 | 6 | Bound amounts to 128 bits | `amount * bps` cannot overflow. |
 | 7 | Charge fees in the settlement currency | ZWA never receives tokenized securities. |
-| 8 | Store a running hash of outcomes in the lending contract | Detects omitted and invented loans even if an authorized issuer signs them. |
+| 8 | Store a running hash of outcomes in the lending contract | Detects omitted and invented **records** even if an authorized issuer signs them. It does not authenticate ciphertexts. |
 | 9 | Bind eligibility to the current history head | A loan that closes badly after the computation voids the result. |
 | 10 | Fail closed on waivers, open on ordinary loans | A Zama or relay outage costs a discount, not access. |
 | 11 | Make fixture evidence unrepresentable in the schema | A fixture cannot be mistaken for a real transaction. |
 | 12 | One service, one database, no microservices | Three people and about two weeks. |
+| 13 | Trust an authorized issuer for the link between ciphertexts and records | An FHE input proof cannot show that a value is true. Checking plaintext on chain would make the inputs public. |
+| 14 | Refund depends only on the order, the clock and the execution record | Nothing ZWA configures can trap funds. |
+| 15 | Bind the ZEC refund address off chain, next to the order | The order encoding stays at 14 fields and the Zcash address stays private. |
+| 16 | Zero root grace by default, permanent retirement | One surviving root would keep a revoked credential usable. |
+| 17 | Call the credit verifier through a bounded `staticcall` | `try/catch` still lets a broken verifier block a loan. |
+| 18 | Approve trading and credit interfaces separately | Trading does not depend on V01 or A01. |
 
 ## Stack
 

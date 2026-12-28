@@ -1,5 +1,8 @@
 # M00 test report
 
+> **Historical.** This document describes commit `b22dfad`, before the audit, which found 14 gaps in these
+> tests. For current results read the [M00-R1 test report](M00-R1-TEST-REPORT.md).
+
 Date: 28 December 2026. Code commit:
 `b22dfad6a186c005f6ce26301c17ec0bf1a228d8`. Machine: macOS on Darwin 25.2.0,
 Node 24.24.0, npm 11.21.3, Foundry 1.7.1, Solidity 0.8.39, circom 2.2.2.

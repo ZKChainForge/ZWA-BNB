@@ -1,8 +1,9 @@
 # M00 threat model
 
-Scope: the shared interfaces and the planned flow that uses them. "Tested" means
-an M00 test covers the encoding or reference rule. **It does not mean a deployed
-contract enforces it, because no contract exists yet.**
+Scope: the shared interfaces and the planned flow that uses them. Updated in
+M00-R1. "Tested" means a test covers the encoding, the reference rule or a test
+model. **It does not mean a deployed contract enforces it, because no contract
+exists yet.**
 
 ## What must hold
 
@@ -10,16 +11,19 @@ contract enforces it, because no contract exists yet.**
    return to its refund address.
 2. No purchase completes without a valid eligibility proof for that exact order.
 3. No fee is waived without an authentic, current, matching positive result.
-4. A failure in ZWA, the FHE network or an issuer never traps funds and never
-   blocks a refund.
+4. A failure in ZWA, the FHE network or a credential or credit issuer never traps
+   funds and never blocks a refund. A restriction by the **asset** issuer can hold
+   a refund of its token. ZWA does not bypass it.
 5. The system never claims a transaction, proof or balance that it did not check.
 
 ## Trust assumptions
 
 | Party | Trusted for | Not trusted for |
 |---|---|---|
-| Credential issuer | Correct investor facts | Seeing a holder's trades |
-| Repayment issuer | Delivering records | Completeness or truth: checked against the source contract |
+| Credential issuer | Correct investor facts, and reporting removals as removals | Seeing a holder's trades |
+| Credit issuer | **That each ciphertext encrypts the class of its public record.** Nothing else can check it. | Completeness or truth of the records: checked against the source contract |
+| Enrollment authority | One commitment per person | Attaching accounts without their consent |
+| Correction authority | Correct corrections | Editing or deleting a record |
 | Registry administrator | Approving roots, policies and tokens | Moving order funds |
 | Service and relayer | Availability | Order terms, recipient, eligibility |
 | 1Click | Converting and delivering funds | Proof of delivery: checked on BNB Chain |
@@ -28,6 +32,10 @@ contract enforces it, because no contract exists yet.**
 
 A compromised registry administrator can approve a malicious policy root or
 token. Use a multisig and a pause that never blocks refunds.
+
+A compromised **credit issuer** can obtain false fee waivers, or deny deserved
+ones. No contract can detect it. The loss is limited to ZWA's own fee. See
+[Group B, section 1](M00-GROUP-B-CREDIT.md#1-what-is-trusted) for the response.
 
 ## Orders and funding
 
@@ -42,6 +50,12 @@ token. Use a multisig and a pause that never blocks refunds.
 | Funds sent to an address nobody can deploy | Confirm the init-code hash before showing an address | V03, later milestone |
 | Tokens stranded in the factory or a token contract | Rejected as recipient or refund address | Tested |
 | Execution and refund both possible | Windows do not overlap at the expiry second | Tested |
+| Expiry so distant that a refund never opens | At most 24 hours when an address is issued | Tested |
+| Refund blocked by a proof, policy, token list, pause or adapter | The refund rule has no parameter for any of them | Tested with a model factory |
+| Order executed again after its contract self-destructs | Permanent record in the factory | Tested with a model factory |
+| ZEC refund address swapped after creation | Bound in the funding request. A different request is refused. | Tested |
+| SELL refund sends a restricted token to an unapproved address | `refundTo` must equal the proven `recipient` | Tested |
+| Asset issuer blocks the refund address | Balance waits at the order address. **Not bypassed.** | Tested with a model token |
 | 1Click reports success with no BNB funds | `SUCCESS` alone never sets `FUNDED` | Tested |
 | Late or surplus funds | Late-funds transitions, refund callable after expiry | States tested, contract V05 |
 | Chain reorganization | Act only on finalized blocks | Later milestone |
@@ -58,7 +72,10 @@ token. Use a multisig and a pause that never blocks refunds.
 | Aliased digest encoding | Limbs constrained to 128 bits | Tested in circom |
 | Caller supplies mismatched inputs | Adapter derives them from the order | Interface |
 | Silent fallback accepted as success | Selector must be returned | Interface |
-| Revoked credential used in a grace window | No grace on a rotation that removes a credential | Interface, V02 |
+| Revoked credential used in a grace window | A revocation retires every earlier root at once | Tested with a model registry |
+| Retired root reactivated | A root value is used once, ever | Tested with a model registry |
+| Publisher labels a removal as an addition | **Not detectable on chain.** `assertAdditionsOnly` runs off chain. | Trusted |
+| Funded order stranded by a root rotation | Its owner submits a new proof for the same order | Tested |
 | Copied transaction | Recipient is bound, so copying it changes nothing for the buyer | Bound, V04 |
 | Malleable proof used as an identifier | Prohibited. Use order state. | Documented |
 | Weak trusted setup | Label a development key as such | M01 |
@@ -68,20 +85,39 @@ token. Use a multisig and a pause that never blocks refunds.
 
 | Threat | Mitigation | M00 |
 |---|---|---|
-| Hidden bad loan | Count and head checked against the source | Reference tested |
-| Invented loan, even by an authorized issuer | Head mismatch | Reference tested |
+| Hidden bad loan in the records | Count and head checked against the source | Tested |
+| Invented loan in the records, even by an authorized issuer | Head mismatch | Tested |
+| **Encrypted values that differ from the records** | The issuer signs the exact input identifiers. Its honesty is trusted. | Substitution tested. Issuer honesty cannot be. |
+| Encrypted inputs made for another contract, chain or key | Encryption domain in the attestation | Tested, provisional |
+| Attestation replayed or outdated | Strictly increasing version, 24-hour limit | Tested |
+| Borrower enrolls again to erase a history | Permanent account mapping | Tested with a model registry |
+| Bad loans attached to someone else | The account must sign its enrollment | Tested with a model registry |
+| Record corrected or moved | Corrections append, and may change only the outcome | Tested |
+| Loan without a deadline shown as on time | Own outcome, excluded from both counts | Tested |
 | Duplicate, reordered or unfinalized events | Sequence, uniqueness and finality checks | Reference tested |
 | Result reused for another loan or borrower | Bound to terms, borrower, destination and nonce | Reference tested |
 | Loan closes badly after the computation | Bound to the current head | Reference tested |
 | Outage or bad data grants a waiver | Every failure path denies it | Reference tested |
-| Outage blocks borrowing | `try/catch` with a gas cap, standard fee | Rule only, V10 |
+| Broken or hostile verifier blocks borrowing | Bounded `staticcall`, standard fee. `try/catch` is not enough. | Tested, 8 audit cases and more |
 | Plaintext scoring presented as FHE | Oracle confined to `tests/reference/` | Tested |
 | Self-lending to build a good score | **Not solved** | Open |
 | Many identities per person | **Not solved.** Depends on enrollment. | A02 |
+| Small, unequal or unsupported loans distort the score | **Not solved.** See Group B, section 7. | Proposals listed |
 
 **Known weakness.** Anyone can take and repay loans with their own capital to
 reach 80%. The policy is a demonstration, not underwriting. Keep the benefit
 small, and do not describe the result as creditworthiness.
+
+## Service
+
+| Threat | Mitigation | State |
+|---|---|---|
+| Someone reads or acts on another customer's order | Signed requests. A non-owner gets 404. | Tested on the fixture |
+| Captured request sent again | Single-use nonce, 5-minute limit, bound to audience, path and body | Tested |
+| Fixture reaches production | Refuses to start, and `assertLiveConfig` refuses placeholder values | Tested |
+| Unusual HTTP input stops the server | Method allowlist, size limit, no unhandled error | Tested |
+| Private values in logs | Redaction shows only allowlisted fields | Tested. **Nothing calls it yet: no live service exists.** |
+| Secret committed | Scanner in `npm test`. It never prints the value. | Tested |
 
 ## Privacy limits
 
@@ -93,8 +129,9 @@ State these plainly in the submission.
 - The eligibility proof hides which credential was used, not the size of the
   credential set. With ten test credentials the anonymity set is at most ten.
 - Repayment outcomes are emitted in clear by the lending contract under a
-  `borrowerCommitment`. FHE hides the computation, not those source events.
-  Anyone who links the commitment to a person sees the history.
+  `borrowerCommitment`, and enrollment links accounts to that commitment in
+  public. FHE hides the computation, not those source events. Anyone can compute
+  the score from public data. Do not call this a private repayment history.
 - The eligibility bit becomes public when it is used, as does the waived fee.
 
 The fourth point limits what "private credit" can claim. Akshay and Mahesh

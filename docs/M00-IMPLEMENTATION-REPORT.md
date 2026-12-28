@@ -1,5 +1,8 @@
 # M00 implementation report
 
+> **Historical.** This document describes commit `b22dfad`, before the audit. For the current state read the
+> [M00-R1 implementation report](M00-R1-IMPLEMENTATION-REPORT.md).
+
 Date: 28 December 2026. Code commit:
 `b22dfad6a186c005f6ce26301c17ec0bf1a228d8` on local branch `main`. These documents
 are in the commit after it. No remote is configured and nothing was pushed.

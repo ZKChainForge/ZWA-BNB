@@ -4,19 +4,20 @@ Buy tokenized stocks and gold on BNB Chain with shielded ZEC, prove investor
 eligibility in zero knowledge, borrow against the holding, and prove a good
 repayment record to waive ZWA's fee.
 
-**Status: milestone M00.** This repository contains shared interfaces, test
-vectors, tests and a synthetic fixture API. It does not contain an order
-factory, a verifier, an eligibility circuit, an FHE implementation, a wallet
-integration or a deployment. Nothing here can move funds.
+**Status: M00-R1, waiting for an independent re-audit.** This repository contains
+shared interfaces, test vectors, tests, test models and a synthetic fixture API. It
+does not contain an order factory, a verifier, an eligibility circuit, an FHE
+implementation, a wallet integration or a deployment. Nothing here can move funds.
 
 ## Run it
 
-Requires Node 24 (`.nvmrc`), Foundry 1.7.1 and circom 2.2.2.
+Requires Node 24 (`.nvmrc`), Foundry 1.7.1, circom 2.2.2 and Python 3.
 
 ```sh
 git submodule update --init
 npm ci
 npm test              # every check, in parallel
+npm run test:mutations  # breaks the code 191 ways; every one must be caught
 npm run fixture-api   # synthetic API on http://127.0.0.1:8787
 ```
 
@@ -34,12 +35,25 @@ npm run fixture-api   # synthetic API on http://127.0.0.1:8787
 
 ## Documents
 
+Normative:
+
+- [Shared interfaces](docs/M00-SHARED-INTERFACES.md): conventions, API, how to change them
+- [Group A, trading](docs/M00-GROUP-A-TRADING.md): ready for freeze review
+- [Group B, credit](docs/M00-GROUP-B-CREDIT.md): provisional
+- [M01 eligibility statement](docs/M01-ELIGIBILITY-STATEMENT.md): what the circuit must prove
+
+Current state:
+
+- [Team handoff](docs/M00-R1-TEAM-HANDOFF.md)
+- [Audit remediation](docs/M00-R1-AUDIT-REMEDIATION.md)
+- [Implementation report](docs/M00-R1-IMPLEMENTATION-REPORT.md)
+- [Test report](docs/M00-R1-TEST-REPORT.md)
 - [Architecture](docs/M00-ARCHITECTURE.md)
-- [Shared interfaces](docs/M00-SHARED-INTERFACES.md) (normative)
 - [Threat model](docs/M00-THREAT-MODEL.md)
-- [Team handoff](docs/M00-TEAM-HANDOFF.md)
-- [Test report](docs/M00-TEST-REPORT.md)
-- [Implementation report](docs/M00-IMPLEMENTATION-REPORT.md)
+
+History: [M00 implementation report](docs/M00-IMPLEMENTATION-REPORT.md),
+[M00 test report](docs/M00-TEST-REPORT.md), [M00 handoff](docs/M00-TEAM-HANDOFF.md),
+[audit evidence](docs/evidence/m00-audit/README.md).
 
 ## Prior work
 

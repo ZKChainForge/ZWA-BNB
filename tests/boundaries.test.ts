@@ -52,3 +52,56 @@ test('no ZK setup artifacts are present in the source tree', () => {
   const all = ['circuits', 'shared', 'service', 'contracts', 'tests', 'credit', 'app'].flatMap(files);
   assert.deepEqual(all.filter((f) => /\.(zkey|ptau|wtns|r1cs)$/.test(f)), []);
 });
+
+test('test-only reference contracts are never used outside tests', () => {
+  const reference = files('contracts/test/conformance/reference');
+  assert.ok(reference.length >= 3);
+  for (const path of reference) {
+    assert.match(read(path), /TEST ONLY/, path);
+    for (const [, name] of read(path).matchAll(/^contract (\w+)/gm)) assert.match(name as string, /^Test/);
+  }
+  const scripts = files('contracts/script').filter((path) => path.endsWith('.sol'));
+  for (const path of [...release, ...scripts]) assert.doesNotMatch(read(path), /conformance\/reference/, path);
+});
+
+test('the credit verifier is only ever called through the bounded call library', () => {
+  for (const path of release.filter((file) => file.endsWith('.sol'))) {
+    const code = read(path).replace(/\/\/.*$|\/\*[\s\S]*?\*\//gm, '');
+    assert.doesNotMatch(code, /\.verifyResult\s*\(/, path);
+    assert.doesNotMatch(code, /\btry\b/, path);
+  }
+});
+
+test('the refund rule has no parameter that could block a refund', () => {
+  const source = read('shared/solidity/OrderPolicyV1.sol');
+  const parameters = /function requireRefundable\(([\s\S]*?)\)/.exec(source)?.[1];
+  assert.deepEqual(
+    parameters?.split(',').map((part) => part.trim().replace(/\s+/g, ' ')),
+    ['OrderV1 memory o', 'uint256 chainId', 'address factory', 'uint256 timestamp', 'bool executed'],
+  );
+});
+
+test('our own packages resolve inside the repository and never from the public registry', () => {
+  // A version mismatch makes npm look for @zwa/... on the registry, where anybody
+  // could publish that name.
+  const lock = (JSON.parse(read('package-lock.json')) as {
+    packages: Record<string, { version?: string; link?: boolean; resolved?: string }>;
+  }).packages;
+  const versionOf = new Map<string, string>();
+  const manifests = ['shared', 'service'].map((dir) => {
+    const manifest = JSON.parse(read(`${dir}/package.json`)) as {
+      name: string;
+      version: string;
+      dependencies?: Record<string, string>;
+    };
+    versionOf.set(manifest.name, manifest.version);
+    assert.equal(lock[dir]?.version, manifest.version);
+    assert.deepEqual(lock[`node_modules/${manifest.name}`], { resolved: dir, link: true });
+    return manifest;
+  });
+  for (const { name, dependencies } of manifests) {
+    for (const [dependency, range] of Object.entries(dependencies ?? {})) {
+      if (dependency.startsWith('@zwa/')) assert.equal(range, versionOf.get(dependency), name);
+    }
+  }
+});

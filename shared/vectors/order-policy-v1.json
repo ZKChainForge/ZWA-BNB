@@ -1,0 +1,350 @@
+{
+  "schema": "zwa.order-policy.v1",
+  "evidence": "SYNTHETIC_TEST_VECTOR",
+  "maxLifetimeSeconds": 86400,
+  "minLifetimeSeconds": 1800,
+  "now": 1799990000,
+  "issue": [
+    {
+      "name": "buy, shortest lifetime",
+      "order": {
+        "chainId": "97",
+        "factory": "0xfafafafafafafafafafafafafafafafafafafafa",
+        "direction": "0",
+        "tokenIn": "0xa1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1",
+        "tokenOut": "0xb2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2",
+        "exactInput": "100000000000000000000",
+        "minOutput": "500000000000000000",
+        "maxFee": "200000000000000000",
+        "recipient": "0xc3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3",
+        "refundTo": "0xd4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4",
+        "expiry": "1799991800",
+        "nonce": "0x1010101010101010101010101010101010101010101010101010101010101010",
+        "policyRoot": "7292021792474215389247254861075716795274291902949737375563122999275627262598",
+        "policyVersion": "1"
+      },
+      "error": ""
+    },
+    {
+      "name": "buy, longest lifetime",
+      "order": {
+        "chainId": "97",
+        "factory": "0xfafafafafafafafafafafafafafafafafafafafa",
+        "direction": "0",
+        "tokenIn": "0xa1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1",
+        "tokenOut": "0xb2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2",
+        "exactInput": "100000000000000000000",
+        "minOutput": "500000000000000000",
+        "maxFee": "200000000000000000",
+        "recipient": "0xc3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3",
+        "refundTo": "0xd4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4",
+        "expiry": "1800076400",
+        "nonce": "0x1010101010101010101010101010101010101010101010101010101010101010",
+        "policyRoot": "7292021792474215389247254861075716795274291902949737375563122999275627262598",
+        "policyVersion": "1"
+      },
+      "error": ""
+    },
+    {
+      "name": "one second too long",
+      "order": {
+        "chainId": "97",
+        "factory": "0xfafafafafafafafafafafafafafafafafafafafa",
+        "direction": "0",
+        "tokenIn": "0xa1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1",
+        "tokenOut": "0xb2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2",
+        "exactInput": "100000000000000000000",
+        "minOutput": "500000000000000000",
+        "maxFee": "200000000000000000",
+        "recipient": "0xc3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3",
+        "refundTo": "0xd4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4",
+        "expiry": "1800076401",
+        "nonce": "0x1010101010101010101010101010101010101010101010101010101010101010",
+        "policyRoot": "7292021792474215389247254861075716795274291902949737375563122999275627262598",
+        "policyVersion": "1"
+      },
+      "error": "ExpiryTooFar"
+    },
+    {
+      "name": "one second too short",
+      "order": {
+        "chainId": "97",
+        "factory": "0xfafafafafafafafafafafafafafafafafafafafa",
+        "direction": "0",
+        "tokenIn": "0xa1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1",
+        "tokenOut": "0xb2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2",
+        "exactInput": "100000000000000000000",
+        "minOutput": "500000000000000000",
+        "maxFee": "200000000000000000",
+        "recipient": "0xc3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3",
+        "refundTo": "0xd4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4",
+        "expiry": "1799991799",
+        "nonce": "0x1010101010101010101010101010101010101010101010101010101010101010",
+        "policyRoot": "7292021792474215389247254861075716795274291902949737375563122999275627262598",
+        "policyVersion": "1"
+      },
+      "error": "ExpiryTooSoon"
+    },
+    {
+      "name": "already expired",
+      "order": {
+        "chainId": "97",
+        "factory": "0xfafafafafafafafafafafafafafafafafafafafa",
+        "direction": "0",
+        "tokenIn": "0xa1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1",
+        "tokenOut": "0xb2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2",
+        "exactInput": "100000000000000000000",
+        "minOutput": "500000000000000000",
+        "maxFee": "200000000000000000",
+        "recipient": "0xc3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3",
+        "refundTo": "0xd4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4",
+        "expiry": "1799989999",
+        "nonce": "0x1010101010101010101010101010101010101010101010101010101010101010",
+        "policyRoot": "7292021792474215389247254861075716795274291902949737375563122999275627262598",
+        "policyVersion": "1"
+      },
+      "error": "ExpiryTooSoon"
+    },
+    {
+      "name": "expiry never reached",
+      "order": {
+        "chainId": "97",
+        "factory": "0xfafafafafafafafafafafafafafafafafafafafa",
+        "direction": "0",
+        "tokenIn": "0xa1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1",
+        "tokenOut": "0xb2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2",
+        "exactInput": "100000000000000000000",
+        "minOutput": "500000000000000000",
+        "maxFee": "200000000000000000",
+        "recipient": "0xc3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3",
+        "refundTo": "0xd4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4",
+        "expiry": "18446744073709551615",
+        "nonce": "0x1010101010101010101010101010101010101010101010101010101010101010",
+        "policyRoot": "7292021792474215389247254861075716795274291902949737375563122999275627262598",
+        "policyVersion": "1"
+      },
+      "error": "ExpiryTooFar"
+    },
+    {
+      "name": "buy ceiling below the fee",
+      "order": {
+        "chainId": "97",
+        "factory": "0xfafafafafafafafafafafafafafafafafafafafa",
+        "direction": "0",
+        "tokenIn": "0xa1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1",
+        "tokenOut": "0xb2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2",
+        "exactInput": "100000000000000000000",
+        "minOutput": "500000000000000000",
+        "maxFee": "199999999999999999",
+        "recipient": "0xc3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3",
+        "refundTo": "0xd4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4",
+        "expiry": "1799993600",
+        "nonce": "0x1010101010101010101010101010101010101010101010101010101010101010",
+        "policyRoot": "7292021792474215389247254861075716795274291902949737375563122999275627262598",
+        "policyVersion": "1"
+      },
+      "error": "FeeExceedsMax"
+    },
+    {
+      "name": "buy ceiling equal to the fee",
+      "order": {
+        "chainId": "97",
+        "factory": "0xfafafafafafafafafafafafafafafafafafafafa",
+        "direction": "0",
+        "tokenIn": "0xa1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1",
+        "tokenOut": "0xb2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2",
+        "exactInput": "100000000000000000000",
+        "minOutput": "500000000000000000",
+        "maxFee": "200000000000000000",
+        "recipient": "0xc3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3",
+        "refundTo": "0xd4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4",
+        "expiry": "1799993600",
+        "nonce": "0x1010101010101010101010101010101010101010101010101010101010101010",
+        "policyRoot": "7292021792474215389247254861075716795274291902949737375563122999275627262598",
+        "policyVersion": "1"
+      },
+      "error": ""
+    },
+    {
+      "name": "sell refunds to the approved recipient",
+      "order": {
+        "chainId": "97",
+        "factory": "0xfafafafafafafafafafafafafafafafafafafafa",
+        "direction": "1",
+        "tokenIn": "0xb2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2",
+        "tokenOut": "0xa1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1",
+        "exactInput": "500000000000000000",
+        "minOutput": "99000000000000000000",
+        "maxFee": "200000000000000000",
+        "recipient": "0xc3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3",
+        "refundTo": "0xc3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3",
+        "expiry": "1799993600",
+        "nonce": "0x1010101010101010101010101010101010101010101010101010101010101010",
+        "policyRoot": "7292021792474215389247254861075716795274291902949737375563122999275627262598",
+        "policyVersion": "1"
+      },
+      "error": ""
+    },
+    {
+      "name": "sell refunds elsewhere",
+      "order": {
+        "chainId": "97",
+        "factory": "0xfafafafafafafafafafafafafafafafafafafafa",
+        "direction": "1",
+        "tokenIn": "0xb2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2",
+        "tokenOut": "0xa1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1",
+        "exactInput": "500000000000000000",
+        "minOutput": "99000000000000000000",
+        "maxFee": "200000000000000000",
+        "recipient": "0xc3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3",
+        "refundTo": "0xd4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4",
+        "expiry": "1799993600",
+        "nonce": "0x1010101010101010101010101010101010101010101010101010101010101010",
+        "policyRoot": "7292021792474215389247254861075716795274291902949737375563122999275627262598",
+        "policyVersion": "1"
+      },
+      "error": "SellRefundNotRecipient"
+    },
+    {
+      "name": "sell without a fee allowance",
+      "order": {
+        "chainId": "97",
+        "factory": "0xfafafafafafafafafafafafafafafafafafafafa",
+        "direction": "1",
+        "tokenIn": "0xb2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2",
+        "tokenOut": "0xa1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1",
+        "exactInput": "500000000000000000",
+        "minOutput": "99000000000000000000",
+        "maxFee": "0",
+        "recipient": "0xc3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3",
+        "refundTo": "0xc3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3",
+        "expiry": "1799993600",
+        "nonce": "0x1010101010101010101010101010101010101010101010101010101010101010",
+        "policyRoot": "7292021792474215389247254861075716795274291902949737375563122999275627262598",
+        "policyVersion": "1"
+      },
+      "error": "MaxFeeTooLow"
+    },
+    {
+      "name": "sell ceiling one unit too low",
+      "order": {
+        "chainId": "97",
+        "factory": "0xfafafafafafafafafafafafafafafafafafafafa",
+        "direction": "1",
+        "tokenIn": "0xb2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2",
+        "tokenOut": "0xa1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1",
+        "exactInput": "500000000000000000",
+        "minOutput": "99000000000000000000",
+        "maxFee": "197999999999999999",
+        "recipient": "0xc3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3",
+        "refundTo": "0xc3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3",
+        "expiry": "1799993600",
+        "nonce": "0x1010101010101010101010101010101010101010101010101010101010101010",
+        "policyRoot": "7292021792474215389247254861075716795274291902949737375563122999275627262598",
+        "policyVersion": "1"
+      },
+      "error": "MaxFeeTooLow"
+    },
+    {
+      "name": "sell ceiling at the floor",
+      "order": {
+        "chainId": "97",
+        "factory": "0xfafafafafafafafafafafafafafafafafafafafa",
+        "direction": "1",
+        "tokenIn": "0xb2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2",
+        "tokenOut": "0xa1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1",
+        "exactInput": "500000000000000000",
+        "minOutput": "99000000000000000000",
+        "maxFee": "198000000000000000",
+        "recipient": "0xc3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3",
+        "refundTo": "0xc3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3",
+        "expiry": "1799993600",
+        "nonce": "0x1010101010101010101010101010101010101010101010101010101010101010",
+        "policyRoot": "7292021792474215389247254861075716795274291902949737375563122999275627262598",
+        "policyVersion": "1"
+      },
+      "error": ""
+    }
+  ],
+  "clockOrder": {
+    "chainId": "97",
+    "factory": "0xfafafafafafafafafafafafafafafafafafafafa",
+    "direction": "0",
+    "tokenIn": "0xa1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1",
+    "tokenOut": "0xb2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2",
+    "exactInput": "100000000000000000000",
+    "minOutput": "500000000000000000",
+    "maxFee": "200000000000000000",
+    "recipient": "0xc3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3",
+    "refundTo": "0xd4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4",
+    "expiry": "1800000000",
+    "nonce": "0x1010101010101010101010101010101010101010101010101010101010101010",
+    "policyRoot": "7292021792474215389247254861075716795274291902949737375563122999275627262598",
+    "policyVersion": "1"
+  },
+  "clock": [
+    {
+      "name": "before expiry",
+      "now": 1799999999,
+      "executed": false,
+      "chainId": "97",
+      "factory": "0xfafafafafafafafafafafafafafafafafafafafa",
+      "execute": "",
+      "refund": "RefundNotOpen"
+    },
+    {
+      "name": "expiry second",
+      "now": 1800000000,
+      "executed": false,
+      "chainId": "97",
+      "factory": "0xfafafafafafafafafafafafafafafafafafafafa",
+      "execute": "",
+      "refund": "RefundNotOpen"
+    },
+    {
+      "name": "one second after expiry",
+      "now": 1800000001,
+      "executed": false,
+      "chainId": "97",
+      "factory": "0xfafafafafafafafafafafafafafafafafafafafa",
+      "execute": "OrderExpired",
+      "refund": ""
+    },
+    {
+      "name": "executed, before expiry",
+      "now": 1799999999,
+      "executed": true,
+      "chainId": "97",
+      "factory": "0xfafafafafafafafafafafafafafafafafafafafa",
+      "execute": "AlreadyExecuted",
+      "refund": ""
+    },
+    {
+      "name": "executed, after expiry",
+      "now": 1800000001,
+      "executed": true,
+      "chainId": "97",
+      "factory": "0xfafafafafafafafafafafafafafafafafafafafa",
+      "execute": "AlreadyExecuted",
+      "refund": ""
+    },
+    {
+      "name": "wrong chain",
+      "now": 1800000001,
+      "executed": false,
+      "chainId": "56",
+      "factory": "0xfafafafafafafafafafafafafafafafafafafafa",
+      "execute": "WrongChain",
+      "refund": "WrongChain"
+    },
+    {
+      "name": "wrong factory",
+      "now": 1800000001,
+      "executed": false,
+      "chainId": "97",
+      "factory": "0xfbfbfbfbfbfbfbfbfbfbfbfbfbfbfbfbfbfbfbfb",
+      "execute": "WrongFactory",
+      "refund": "WrongFactory"
+    }
+  ]
+}

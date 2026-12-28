@@ -1,0 +1,79 @@
+{
+  "schema": "zwa.interface-groups.v1",
+  "groups": {
+    "COMMON": {
+      "status": "READY_FOR_FREEZE_REVIEW",
+      "description": "Encoding, errors and signatures used by both groups.",
+      "files": {
+        "shared/src/encoding.ts": "7c5fd6cdb034eacb8adc4ad04282fc052699dc9e721277dde1dee805c70472b8",
+        "shared/src/errors.ts": "46a737938f8cf9f7fdec71a831aeb98b7d1c1d997e45fc6a4d0ac7fe930932c4",
+        "shared/src/signature.ts": "1655fa685c2eb2ddbd1b2ab270941ad8a48fcdc43bec41c3e0970053d071fc6f"
+      }
+    },
+    "A": {
+      "status": "READY_FOR_FREEZE_REVIEW",
+      "description": "Trading: order schema, commitment, CREATE2 derivation, proof public inputs, root registry, trading and refund rules.",
+      "files": {
+        "shared/solidity/OrderV1.sol": "7c64109d715c47dd02b8b6b047d275af6d067c60d4a0988fa70bf1f8c56d4194",
+        "shared/solidity/OrderAddressV1.sol": "722ec9787cb9ac35fc02b4fdeb5aa0abc9d2297c4c83d8c41c58f61bb21357fb",
+        "shared/solidity/EligibilityInputsV1.sol": "cc4f62f8794fad1affbf5befeedc0e6b44e059ce19ebd8a4167bf8f23e752588",
+        "shared/solidity/IEligibilityVerifierV1.sol": "61ef607ac84db857ca2feccfee7d7dae16ef7f119a2d29f3ca2b3f5a2cbdb2f7",
+        "shared/solidity/IRootRegistryV1.sol": "ea23e7beb7dd8e99a063627763eb75ad60eba1fba679762da6f9da525d5785f2",
+        "shared/solidity/IRootRegistryAdminV1.sol": "9c022e477f139e8de9d3e43d8645521d9792b2b7362c2230f5bd831673cef2ec",
+        "shared/solidity/OrderPolicyV1.sol": "eff16bfbb8c28d73ab1e1002cc15f658458b84c127a66f8f7fdb22629ed4a96e",
+        "shared/solidity/IOrderFactoryV1.sol": "9231d84e86e514fa6724fc9ee3cac364456bc515f36220e09964a458f0cefaa7",
+        "shared/solidity/ProtocolFeesV1.sol": "9749c0394be01ed95bd87f8160781ad342256842aa2de2a651c3ea32901e6fb5",
+        "shared/src/order.ts": "7119f6070f9d2615f28b63c6c846dd37fb6c7a830a6aa94c9b0cffcbbb16114a",
+        "shared/src/create2.ts": "e615beb0b786e73c66edec03d90faa0982f6110a2bb4ddd0923b1d1e2456ded9",
+        "shared/src/proof-inputs.ts": "a27dc3f0116d6b2854f6fb6be365b6bdb1f14f64ac867860b7b6440f6d41f7fd",
+        "shared/src/fees.ts": "d29b9919598f81a6c6d4bf0788c498b34cdd9c9007530df491a4573ab3b86a61",
+        "shared/src/order-policy.ts": "55988db24feee511458759a0fd10f10c0a83f69ac14105c8f609d679ebaaf4d8",
+        "shared/src/order-state.ts": "97d6cd07a48fdb7d2b113969e1944409e5650da0713a563ca9d050c4175aeceb",
+        "shared/src/root-registry.ts": "7823128591564c42a4ba78b980046421cfa48f83fe797b41e23a137b477434b6",
+        "shared/src/proof-submission.ts": "f3eadebcabd10c8239e3b50588811bc96094c44668c93481db7d87a536518ba6",
+        "shared/src/funding-request.ts": "33cfb5d2043c27de92f43897440564e953c06005c8a017a26c50fc7366a2e7df",
+        "shared/src/authorization.ts": "b49b113d5c64ede3bf80f7982b4ff9cdc08de53a494095107067bce950c0e440",
+        "shared/vectors/order-v1.json": "4e3a7efe20e806867649e9cb13556cf4de4c8d34df2bb53b6eaaf27cb6a071ca",
+        "shared/vectors/create2-v1.json": "5780e507354e33e8b0d2fc56eeff622041599bde049eb95f3b3636eb17d4dcc7",
+        "shared/vectors/proof-inputs-v1.json": "57fe8e1a6e55056984c1497ff4717a350129434ee456a5f9acfbd6ef4b99473b",
+        "shared/vectors/fees-v1.json": "a10534f16231393295296e5bb283a3e9266990d9d335789f266526cdb760a2f9",
+        "shared/vectors/fee-application-v1.json": "4ec571f7eeedb7c748ad9190847569464aecaea616ad51defcc907f9f415333f",
+        "shared/vectors/order-policy-v1.json": "fa69524c88f342208fa824b3b5932fdfc35bfbff09fc81a932cd14d04d592a97",
+        "circuits/interface/order_public_inputs_v1.circom": "71472f8391f65e0b8fd98be817fa2ff49c88b1e1f406d9016b28f17d0af5728a"
+      }
+    },
+    "B": {
+      "status": "PROVISIONAL",
+      "description": "Credit: borrower commitment, repayment record and snapshot, eligibility, encrypted-input authentication. Not frozen until V01 and A01 report.",
+      "files": {
+        "shared/solidity/LoanV2.sol": "8783725fd232c39bb7a526c2f1784104a57de4c34a10a9805f77b83efb41bead",
+        "shared/solidity/CreditSnapshotV2.sol": "4e4a99a9a715163a84bc5a907e9ab9ac31f971d0dfb291b39fcaa2381547216b",
+        "shared/solidity/CreditEligibilityV2.sol": "87e2308c48edd067a42a4f686c522be7ff280a36bae4bc90600a22223c67a7c4",
+        "shared/solidity/CreditVerifierCallV2.sol": "c092deadcd89e64c47e62a3d4ca0a7a4e2d5a84d0931d69425495fa6975a9305",
+        "shared/solidity/ICreditSourcesV2.sol": "fb6727148987ad4b7d0c1c79092b44f1bc65294116fb47c78da4c6baf72c322e",
+        "shared/src/credit/struct.ts": "6dd7938d99eba77debc6cd1563f7d9162fa8db3f682b03b0e2efb76abc61c058",
+        "shared/src/credit/loan.ts": "34b6a4426e5f7e0e7377bb2d18ac3b37fa16e062a00ec839f6cfa7cb4268b9dc",
+        "shared/src/credit/policy.ts": "56e33ac2dd9529f8cfc28ac770487fd526c488c24c6a2cb9169535efdf8c8d65",
+        "shared/src/credit/encrypted-inputs.ts": "600d2a11a64944863d92cced2f8eca9be54c36a51b64b61a169d5d98faba5ae7",
+        "shared/src/credit/snapshot.ts": "d9a25dd9b571b543a0436e661bff9efa32925c7165fb43de467c3e6078725fd0",
+        "shared/src/credit/eligibility.ts": "262187d9abe0740f6874673edbe9fcc810aa7e9a0716a38de18e4b07acc4ebfa",
+        "shared/vectors/credit-v2.json": "4101ac48f1306f6c844f65a92149771a312550f5d84a7b4a08b472868472dc11"
+      }
+    },
+    "API": {
+      "status": "DRAFT",
+      "description": "HTTP contract. Uses both groups and changes with them.",
+      "files": {
+        "shared/src/api/schemas.ts": "c8c066f56e9f7f3e79bf9e905a56ffe4e112064f90d111a5b68ca6664c5da600",
+        "shared/src/index.ts": "aca6f186e96d4f61eb395cd123aee87edef32a7340b178dc73748d876ff1c73f"
+      }
+    },
+    "WITHDRAWN": {
+      "status": "WITHDRAWN",
+      "description": "Credit version 1. Never approved and never used. Kept unchanged as a record.",
+      "files": {
+        "shared/vectors/credit-v1.json": "723d04db922bcdb90a6131706c4401b7917ef1194488f1b0a430af39836d4cdd"
+      }
+    }
+  }
+}

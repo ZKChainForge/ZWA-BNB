@@ -35,7 +35,14 @@ template OrderPublicInputsV1() {
     component expiryRange = Num2Bits(64);
     expiryRange.in <== orderExpiry;
 
-    // Both roots must be nonzero: an inverse exists only for a nonzero value.
+    // The documented ranges start at 1, as the TypeScript and Solidity encoders
+    // enforce. An inverse exists only for a nonzero value.
+    signal recipientInverse <-- recipient != 0 ? 1 / recipient : 0;
+    recipient * recipientInverse === 1;
+
+    signal expiryInverse <-- orderExpiry != 0 ? 1 / orderExpiry : 0;
+    orderExpiry * expiryInverse === 1;
+
     signal credentialRootInverse <-- credentialRoot != 0 ? 1 / credentialRoot : 0;
     credentialRoot * credentialRootInverse === 1;
 

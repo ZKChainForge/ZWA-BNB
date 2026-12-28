@@ -8,16 +8,18 @@ cd "$(dirname "$0")/.."
 logs=build/test-logs
 mkdir -p "$logs"
 
-names=(typecheck vectors typescript circuits solidity solidity-format cast secrets)
+names=(typecheck vectors groups typescript circuits solidity solidity-format cast independent secrets)
 commands=(
   "npx --no-install tsc --noEmit -p tsconfig.json"
   "node scripts/generate-vectors.ts --check"
+  "node scripts/interface-groups.ts --check"
   "node --test tests/*.test.ts"
   "node --test tests/circuits/*.test.ts"
   "forge test"
   "forge fmt --check contracts/src contracts/test shared/solidity"
   "node scripts/verify-vectors-cast.ts"
-  "bash scripts/check-secrets.sh"
+  "python3 -I scripts/verify-vectors-independent.py"
+  "node scripts/check-secrets.ts"
 )
 
 pids=()
@@ -29,7 +31,7 @@ done
 failed=0
 for i in "${!names[@]}"; do
   if wait "${pids[$i]}"; then status=PASS; else status=FAIL; failed=1; fi
-  detail=$(grep -hE '^ℹ (tests|pass|fail|skipped) |tests passed|cross-check:|secret scan:' \
+  detail=$(grep -hE '^ℹ (tests|pass|fail|skipped) |tests passed|cross-check:|secret scan:|independent python:|interface groups:' \
     "$logs/${names[$i]}.log" | sed 's/^ℹ //' | paste -sd ' ' -)
   printf '%-4s  %-16s %s\n' "$status" "${names[$i]}" "$detail"
   if [ "$status" = FAIL ]; then tail -n 40 "$logs/${names[$i]}.log"; fi

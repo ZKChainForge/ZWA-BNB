@@ -1,117 +1,25 @@
 /**
- * Offer-bound credit eligibility result and the fail-closed waiver rule.
- *
- * How a result is authenticated (native Zama decryption proof or an approved
- * relay) is Akshay's A01 decision. This module fixes what is authenticated.
+ * Offer-bound credit eligibility result, version 2, and the fail-closed waiver
+ * rule. PROVISIONAL: how a result is authenticated (native Zama decryption proof
+ * or an approved relay) is Akshay's A01 decision.
+ * Mirrors shared/solidity/CreditEligibilityV2.sol.
  */
-import {
-  abiEncodeStatic,
-  keccak,
-  keccakUtf8,
-  parseAddress,
-  parseNonzeroBytes32,
-  parsePositiveUint,
-  parseUint,
-  requireExactKeys,
-  UINT256_MAX,
-  UINT64_MAX,
-} from '../encoding.ts';
 import type { Hex } from '../encoding.ts';
-import { fail } from '../errors.ts';
-import { protocolFee } from '../fees.ts';
-import { MAX_AMOUNT } from '../order.ts';
+import { loanDisbursement } from '../fees.ts';
+import type { LoanDisbursement } from '../fees.ts';
+import { loanTermsHash, parseLoanTerms } from './loan.ts';
+import type { LoanTermsV2 } from './loan.ts';
+import { defineStruct, f } from './struct.ts';
 
-export interface LoanTermsV1 {
-  chainId: string;
-  /** ZWA lending contract that will execute the loan. */
-  lender: Hex;
-  offerId: Hex;
-  /** Upstream market identifier. */
-  marketId: Hex;
-  /** Including the borrower address makes a result useless to anyone else. */
-  borrower: Hex;
-  collateralToken: Hex;
-  collateralAmount: string;
-  loanToken: Hex;
-  principal: string;
-  /** Standard ZWA fee in basis points, charged unless validly waived. */
-  protocolFeeBps: string;
-  dueAt: string;
-  offerExpiry: string;
-}
-
-export const LOAN_TERMS_V1_TYPE =
-  'ZWALoanTermsV1(uint256 chainId,address lender,bytes32 offerId,bytes32 marketId,address borrower,address collateralToken,uint256 collateralAmount,address loanToken,uint256 principal,uint16 protocolFeeBps,uint64 dueAt,uint64 offerExpiry)';
-export const LOAN_TERMS_V1_TYPEHASH = keccakUtf8(LOAN_TERMS_V1_TYPE);
-export const LOAN_TERMS_V1_FIELDS = [
-  'chainId',
-  'lender',
-  'offerId',
-  'marketId',
-  'borrower',
-  'collateralToken',
-  'collateralAmount',
-  'loanToken',
-  'principal',
-  'protocolFeeBps',
-  'dueAt',
-  'offerExpiry',
-] as const;
-
-export function parseLoanTerms(input: unknown): LoanTermsV1 {
-  const t = requireExactKeys(input, LOAN_TERMS_V1_FIELDS, 'MalformedLoanTerms');
-  const collateralToken = parseAddress(t['collateralToken'], 'InvalidToken');
-  const loanToken = parseAddress(t['loanToken'], 'InvalidToken');
-  if (collateralToken === loanToken) fail('IdenticalTokens');
-  return {
-    chainId: parsePositiveUint(t['chainId'], UINT256_MAX, 'InvalidChainId').toString(),
-    lender: parseAddress(t['lender'], 'InvalidLender'),
-    offerId: parseNonzeroBytes32(t['offerId'], 'InvalidOfferId'),
-    marketId: parseNonzeroBytes32(t['marketId'], 'InvalidMarketId'),
-    borrower: parseAddress(t['borrower'], 'InvalidBorrower'),
-    collateralToken,
-    collateralAmount: parsePositiveUint(
-      t['collateralAmount'],
-      MAX_AMOUNT,
-      'InvalidCollateral',
-    ).toString(),
-    loanToken,
-    principal: parsePositiveUint(t['principal'], MAX_AMOUNT, 'InvalidPrincipal').toString(),
-    protocolFeeBps: parseUint(t['protocolFeeBps'], 10_000n, 'InvalidFeeBps').toString(),
-    dueAt: parsePositiveUint(t['dueAt'], UINT64_MAX, 'InvalidDueAt').toString(),
-    offerExpiry: parsePositiveUint(t['offerExpiry'], UINT64_MAX, 'InvalidExpiry').toString(),
-  };
-}
-
-export function loanTermsHash(input: unknown): Hex {
-  const t = parseLoanTerms(input);
-  return keccak(
-    abiEncodeStatic([
-      LOAN_TERMS_V1_TYPEHASH,
-      BigInt(t.chainId),
-      t.lender,
-      t.offerId,
-      t.marketId,
-      t.borrower,
-      t.collateralToken,
-      BigInt(t.collateralAmount),
-      t.loanToken,
-      BigInt(t.principal),
-      BigInt(t.protocolFeeBps),
-      BigInt(t.dueAt),
-      BigInt(t.offerExpiry),
-    ]),
-  );
-}
-
-export interface EligibilityResultV1 {
+export interface EligibilityResultV2 {
   borrowerCommitment: Hex;
   offerId: Hex;
   loanTermsHash: Hex;
   sourceChainId: string;
   sourceContract: Hex;
-  /** `snapshotVersion` of the repayment snapshot the computation used. */
-  sourceRecordVersion: string;
+  /** Version and digest of the issuer attestation whose ciphertexts were computed on. */
+  snapshotVersion: string;
+  attestationDigest: Hex;
   /**
    * History head the computation covered. The lending contract compares it with
    * the head it stores now, so any loan closed since then voids the result.
@@ -125,78 +33,28 @@ export interface EligibilityResultV1 {
   eligible: boolean;
 }
 
-export const ELIGIBILITY_RESULT_V1_TYPE =
-  'ZWAEligibilityResultV1(bytes32 borrowerCommitment,bytes32 offerId,bytes32 loanTermsHash,uint256 sourceChainId,address sourceContract,uint64 sourceRecordVersion,bytes32 sourceHistoryHead,uint64 policyVersion,uint256 destinationChainId,address destinationVerifier,bytes32 nonce,uint64 expiry,bool eligible)';
-export const ELIGIBILITY_RESULT_V1_TYPEHASH = keccakUtf8(ELIGIBILITY_RESULT_V1_TYPE);
-export const ELIGIBILITY_RESULT_V1_FIELDS = [
-  'borrowerCommitment',
-  'offerId',
-  'loanTermsHash',
-  'sourceChainId',
-  'sourceContract',
-  'sourceRecordVersion',
-  'sourceHistoryHead',
-  'policyVersion',
-  'destinationChainId',
-  'destinationVerifier',
-  'nonce',
-  'expiry',
-  'eligible',
-] as const;
-
-export function parseEligibilityResult(input: unknown): EligibilityResultV1 {
-  const r = requireExactKeys(input, ELIGIBILITY_RESULT_V1_FIELDS, 'MalformedEligibility');
-  if (typeof r['eligible'] !== 'boolean') fail('MalformedEligibility', 'eligible must be boolean');
-  return {
-    borrowerCommitment: parseNonzeroBytes32(r['borrowerCommitment'], 'InvalidBorrower'),
-    offerId: parseNonzeroBytes32(r['offerId'], 'InvalidOfferId'),
-    loanTermsHash: parseNonzeroBytes32(r['loanTermsHash'], 'InvalidLoanTermsHash'),
-    sourceChainId: parsePositiveUint(r['sourceChainId'], UINT256_MAX, 'InvalidSource').toString(),
-    sourceContract: parseAddress(r['sourceContract'], 'InvalidSource'),
-    sourceRecordVersion: parsePositiveUint(
-      r['sourceRecordVersion'],
-      UINT64_MAX,
-      'InvalidRecordVersion',
-    ).toString(),
-    sourceHistoryHead: parseNonzeroBytes32(r['sourceHistoryHead'], 'InvalidHistoryHead'),
-    policyVersion: parsePositiveUint(
-      r['policyVersion'],
-      UINT64_MAX,
-      'InvalidPolicyVersion',
-    ).toString(),
-    destinationChainId: parsePositiveUint(
-      r['destinationChainId'],
-      UINT256_MAX,
-      'InvalidChainId',
-    ).toString(),
-    destinationVerifier: parseAddress(r['destinationVerifier'], 'InvalidVerifier'),
-    nonce: parseNonzeroBytes32(r['nonce'], 'InvalidNonce'),
-    expiry: parsePositiveUint(r['expiry'], UINT64_MAX, 'InvalidExpiry').toString(),
-    eligible: r['eligible'] === true,
-  };
-}
-
-export function eligibilityResultDigest(input: unknown): Hex {
-  const r = parseEligibilityResult(input);
-  return keccak(
-    abiEncodeStatic([
-      ELIGIBILITY_RESULT_V1_TYPEHASH,
-      r.borrowerCommitment,
-      r.offerId,
-      r.loanTermsHash,
-      BigInt(r.sourceChainId),
-      r.sourceContract,
-      BigInt(r.sourceRecordVersion),
-      r.sourceHistoryHead,
-      BigInt(r.policyVersion),
-      BigInt(r.destinationChainId),
-      r.destinationVerifier,
-      r.nonce,
-      BigInt(r.expiry),
-      r.eligible ? 1n : 0n,
-    ]),
-  );
-}
+export const ELIGIBILITY_RESULT_V2 = defineStruct<EligibilityResultV2>(
+  'ZWAEligibilityResultV2',
+  'MalformedEligibility',
+  {
+    borrowerCommitment: f.id('InvalidBorrower'),
+    offerId: f.id('InvalidOfferId'),
+    loanTermsHash: f.id('InvalidLoanTermsHash'),
+    sourceChainId: f.chainId('InvalidSource'),
+    sourceContract: f.address('InvalidSource'),
+    snapshotVersion: f.positiveU64('InvalidSnapshotVersion'),
+    attestationDigest: f.id('InvalidAttestation'),
+    sourceHistoryHead: f.id('InvalidHistoryHead'),
+    policyVersion: f.positiveU64('InvalidPolicyVersion'),
+    destinationChainId: f.chainId('InvalidChainId'),
+    destinationVerifier: f.address('InvalidVerifier'),
+    nonce: f.id('InvalidNonce'),
+    expiry: f.positiveU64('InvalidExpiry'),
+    eligible: f.bool('MalformedEligibility'),
+  },
+);
+export const parseEligibilityResult = ELIGIBILITY_RESULT_V2.parse;
+export const eligibilityResultDigest = ELIGIBILITY_RESULT_V2.digest;
 
 /** Outcome of checking the attestation. Only VERIFIED can lead to a waiver. */
 export type Authenticity = 'VERIFIED' | 'INVALID' | 'UNAVAILABLE';
@@ -206,13 +64,18 @@ export type WaiverDecision = { waived: true } | { waived: false; reason: string 
 export interface WaiverRequest {
   result: unknown;
   authenticity: Authenticity;
-  terms: LoanTermsV1;
+  terms: LoanTermsV2;
+  /** Every value is read by the lending contract. None comes from the borrower. */
   expected: {
+    /** Borrower registry: commitment of terms.borrower, and whether it is active. */
     borrowerCommitment: Hex;
+    borrowerActive: boolean;
     sourceChainId: string;
     sourceContract: Hex;
-    sourceRecordVersion: string;
-    /** Read from the lending contract at decision time. */
+    /** Credit contract: the latest attestation it accepted for this borrower. */
+    snapshotVersion: string;
+    attestationDigest: Hex;
+    /** The lending contract's own storage, at decision time. */
     sourceHistoryHead: Hex;
     policyVersion: string;
     destinationChainId: string;
@@ -235,15 +98,20 @@ export function evaluateWaiver(request: WaiverRequest): WaiverDecision {
     const terms = parseLoanTerms(request.terms);
     const { expected } = request;
     if (r.borrowerCommitment !== expected.borrowerCommitment) return deny('WrongBorrower');
+    if (r.borrowerCommitment !== terms.borrowerCommitment) return deny('WrongBorrower');
+    if (expected.borrowerActive !== true) return deny('BorrowerInactive');
     if (r.offerId !== terms.offerId) return deny('WrongOffer');
     if (r.loanTermsHash !== loanTermsHash(terms)) return deny('WrongLoanTerms');
     if (r.sourceChainId !== expected.sourceChainId) return deny('WrongSource');
     if (r.sourceContract !== expected.sourceContract) return deny('WrongSource');
-    if (r.sourceRecordVersion !== expected.sourceRecordVersion) return deny('StaleRecordVersion');
+    if (r.snapshotVersion !== expected.snapshotVersion) return deny('StaleSnapshot');
+    if (r.attestationDigest !== expected.attestationDigest) return deny('WrongAttestation');
     if (r.sourceHistoryHead !== expected.sourceHistoryHead) return deny('StaleHistory');
     if (r.policyVersion !== expected.policyVersion) return deny('WrongPolicyVersion');
     if (r.destinationChainId !== expected.destinationChainId) return deny('WrongDestination');
     if (r.destinationVerifier !== expected.destinationVerifier) return deny('WrongDestination');
+    // The loan itself must be on the chain where the result is consumed.
+    if (terms.chainId !== expected.destinationChainId) return deny('WrongDestination');
     if (request.now > BigInt(r.expiry)) return deny('ResultExpired');
     if (request.now > BigInt(terms.offerExpiry)) return deny('OfferExpired');
     if (request.isNonceUsed(r.nonce) !== false) return deny('NonceUsed');
@@ -254,8 +122,14 @@ export function evaluateWaiver(request: WaiverRequest): WaiverDecision {
   }
 }
 
-/** ZWA's own fee. A denied waiver costs the standard fee; it never blocks the loan. */
-export function loanProtocolFee(terms: LoanTermsV1, decision: WaiverDecision): bigint {
-  if (decision.waived === true) return 0n;
-  return protocolFee(BigInt(terms.principal), BigInt(terms.protocolFeeBps));
+/**
+ * What the borrower owes and receives. A denied waiver costs the standard fee.
+ * It never blocks the loan, and a waiver never changes debt or market interest.
+ */
+export function loanDisbursementFor(terms: LoanTermsV2, decision: WaiverDecision): LoanDisbursement {
+  return loanDisbursement(
+    BigInt(terms.principal),
+    decision.waived === true,
+    BigInt(terms.protocolFeeBps),
+  );
 }

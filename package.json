@@ -1,6 +1,6 @@
 {
   "name": "zwa-bnb",
-  "version": "0.1.0-m00",
+  "version": "0.2.0-m00-r1",
   "private": true,
   "type": "module",
   "description": "ZWA Protocol for BNB Chain. M00: shared interfaces, vectors and fixtures only.",
@@ -14,9 +14,12 @@
     "test:circuits": "node --test \"tests/circuits/*.test.ts\"",
     "test:solidity": "forge test",
     "test:cast": "node scripts/verify-vectors-cast.ts",
+    "test:independent": "python3 -I scripts/verify-vectors-independent.py",
     "vectors": "node scripts/generate-vectors.ts",
     "vectors:check": "node scripts/generate-vectors.ts --check",
-    "check:secrets": "bash scripts/check-secrets.sh",
+    "groups": "node scripts/interface-groups.ts",
+    "groups:check": "node scripts/interface-groups.ts --check",
+    "check:secrets": "node scripts/check-secrets.ts",
     "fixture-api": "node service/src/fixture-server.ts"
   },
   "devDependencies": {

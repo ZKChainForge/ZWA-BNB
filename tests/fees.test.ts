@@ -4,6 +4,7 @@ import {
   buyFee,
   feeToken,
   LOAN_FEE_BPS,
+  loanDisbursement,
   MAX_AMOUNT,
   parseOrder,
   protocolFee,
@@ -48,9 +49,44 @@ test('buy fee respects the committed ceiling', () => {
   rejectsWith('InvalidDirection', () => buyFee(sell));
 });
 
-test('sell fee must leave the recipient at least minOutput', () => {
-  assert.equal(sellFee(sell, 100n * E18), E18 / 5n);
-  rejectsWith('InsufficientOutput', () => sellFee(sell, 99n * E18));
-  rejectsWith('FeeExceedsMax', () => sellFee(sell, 101n * E18));
+const applied = loadVectors('fee-application-v1.json');
+for (const c of applied.sell) {
+  test(`sell: ${c.name}`, () => {
+    if (c.error !== '') {
+      rejectsWith(c.error, () => sellFee(sell, BigInt(c.gross)));
+      return;
+    }
+    const fee = sellFee(sell, BigInt(c.gross));
+    assert.equal(fee, BigInt(c.fee));
+    assert.equal(BigInt(c.gross) - fee, BigInt(c.net));
+  });
+}
+
+test('sell fee applies to a SELL only and stays within its ceiling at any price', () => {
   rejectsWith('InvalidDirection', () => sellFee(buy, 100n * E18));
+  let net = 0n;
+  for (let gross = 100n * E18; gross < 400n * E18; gross += 7n * 10n ** 17n + 13n) {
+    const fee = sellFee(sell, gross);
+    assert.ok(fee <= BigInt(sell.maxFee));
+    assert.ok(gross - fee > net, 'a better price must pay the seller more');
+    net = gross - fee;
+  }
+});
+
+for (const c of applied.loan) {
+  test(`loan: ${c.name}`, () => {
+    assert.deepEqual(loanDisbursement(BigInt(c.principal), c.waived), {
+      principalOwed: BigInt(c.principal),
+      protocolFee: BigInt(c.fee),
+      netDisbursement: BigInt(c.net),
+    });
+  });
+}
+
+test('only a literal true waives the loan fee, and a zero loan is refused', () => {
+  for (const value of ['true', 1, undefined, null, {}]) {
+    assert.equal(loanDisbursement(250n * E18, value as never).protocolFee, 1_250_000_000_000_000_000n);
+  }
+  rejectsWith('InvalidAmount', () => loanDisbursement(0n, false));
+  rejectsWith('InvalidAmount', () => loanDisbursement(MAX_AMOUNT + 1n, true));
 });

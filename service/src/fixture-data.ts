@@ -9,7 +9,8 @@ import type { FixtureOrderView, Hex, Market, OrderEvent, OrderState, OrderV1 } f
 const address = (byte: string): Hex => `0x${byte.repeat(20)}`;
 const ONE = 10n ** 18n;
 
-export const FIXTURE_TIME = 1_790_000_000;
+/** Clock of the sample orders. Orders you create use the real clock instead. */
+export const FIXTURE_TIME = 1_799_990_000;
 export const FIXTURE_LENDER = address('1e');
 export const FIXTURE_SETTLEMENT_TOKEN = address('a1');
 export const FIXTURE_ASSET_TOKEN = address('b2');
@@ -29,6 +30,7 @@ export const FIXTURE_MARKETS = [
     settlementDecimals: 18,
     directions: ['BUY', 'SELL'],
     tradeFeeBps: 20,
+    status: 'UNVERIFIED',
     available: false,
     disabledReason: DISABLED,
     borrowEligible: false,
@@ -52,6 +54,7 @@ export const FIXTURE_MARKETS = [
     settlementDecimals: 18,
     directions: ['BUY', 'SELL'],
     tradeFeeBps: 20,
+    status: 'UNVERIFIED',
     available: false,
     disabledReason: DISABLED,
     borrowEligible: false,
@@ -125,7 +128,7 @@ export function fixtureOrderView(
   orderId: string,
   order: OrderV1,
   events: OrderEvent[],
-  proofSubmitted: boolean,
+  proofRevision: number,
 ): FixtureOrderView {
   let state: OrderState = 'AWAITING_ELIGIBILITY';
   const timeline: FixtureOrderView['timeline'] = [{ state, at: FIXTURE_TIME }];
@@ -138,11 +141,13 @@ export function fixtureOrderView(
     schema: ORDER_V1_SCHEMA,
     order,
     orderCommitment: orderCommitment(order),
+    fundingRequestDigest: null,
     state,
     // Never PRECHECK_PASSED: no verifier exists, so nothing here was verified.
     eligibility: {
-      status: proofSubmitted ? 'NOT_VERIFIED_FIXTURE' : 'NOT_SUBMITTED',
+      status: proofRevision > 0 ? 'NOT_VERIFIED_FIXTURE' : 'NOT_SUBMITTED',
       rejectionCode: null,
+      proofRevision,
     },
     timeline,
     predictedOrderAddress: null,
@@ -160,7 +165,7 @@ export function sampleOrders(): FixtureOrderView[] {
       fixtureOrderId(state),
       { ...FIXTURE_ORDER, nonce: keccakUtf8(`zwa-fixture-order-${state}`) },
       PATHS[state],
-      PATHS[state].length > 0,
+      PATHS[state].length > 0 ? 1 : 0,
     ),
   );
 }

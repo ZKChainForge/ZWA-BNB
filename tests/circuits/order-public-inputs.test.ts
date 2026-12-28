@@ -14,6 +14,8 @@ import { after, before, test } from 'node:test';
 import { PROOF_INPUT_NAMES, toCircuitInput } from '@zwa/shared';
 import type { ProofInputsV1 } from '@zwa/shared';
 import { loadVectors } from '../helpers.ts';
+import { parseR1cs, provesNonzero, satisfies } from './r1cs.ts';
+import type { R1cs } from './r1cs.ts';
 
 const ROOT = fileURLToPath(new URL('../..', import.meta.url));
 const NAME = 'order_public_inputs_v1_main';
@@ -24,6 +26,7 @@ interface WitnessCalculator {
 }
 let out: string;
 let calculator: WitnessCalculator;
+let r1cs: R1cs;
 
 before(async () => {
   out = mkdtempSync(join(tmpdir(), 'zwa-circom-'));
@@ -32,6 +35,7 @@ before(async () => {
     [`tests/circuits/${NAME}.circom`, '--wasm', '--r1cs', '--sym', '-l', 'node_modules', '-o', out],
     { cwd: ROOT, stdio: 'pipe' },
   );
+  r1cs = parseR1cs(readFileSync(join(out, `${NAME}.r1cs`)));
   // circom emits CommonJS.
   const js = join(out, `${NAME}_js`);
   renameSync(join(js, 'witness_calculator.js'), join(js, 'witness_calculator.cjs'));
@@ -69,6 +73,8 @@ for (const [index, value, why] of [
   [3, (1n << 128n).toString(), 'low limb of 2^128'],
   [4, (1n << 160n).toString(), 'recipient of 2^160'],
   [5, (1n << 64n).toString(), 'expiry of 2^64'],
+  [4, '0', 'zero recipient'],
+  [5, '0', 'zero expiry'],
 ] as const) {
   test(`constraints reject a ${why}`, async () => {
     const inputs = [...base] as ProofInputsV1;
@@ -76,3 +82,41 @@ for (const [index, value, why] of [
     await assert.rejects(calculator.calculateWitness(toCircuitInput(inputs), true));
   });
 }
+
+test('the largest and smallest values in range are accepted', async () => {
+  const inputs = [...base] as ProofInputsV1;
+  for (const [index, value] of [
+    [2, '0'],
+    [2, ((1n << 128n) - 1n).toString()],
+    [3, '0'],
+    [3, ((1n << 128n) - 1n).toString()],
+    [4, '1'],
+    [4, ((1n << 160n) - 1n).toString()],
+    [5, '1'],
+    [5, ((1n << 64n) - 1n).toString()],
+  ] as const) {
+    const changed = [...inputs] as ProofInputsV1;
+    changed[index] = value;
+    await calculator.calculateWitness(toCircuitInput(changed), true);
+  }
+});
+
+test('the compiled constraints, not only the witness code, bind every public input', async () => {
+  assert.equal(r1cs.publicInputs, 6);
+  const witness = await calculator.calculateWitness(toCircuitInput(base), true);
+  assert.equal(satisfies(r1cs, witness), true);
+  const widths = [0n, 0n, 128n, 128n, 160n, 64n];
+  widths.forEach((bits, i) => {
+    const wire = i + 1;
+    for (const delta of bits === 0n ? [1n] : [1n, 1n << bits]) {
+      const forged = [...witness];
+      forged[wire] = ((forged[wire] as bigint) + delta) % r1cs.prime;
+      assert.equal(satisfies(r1cs, forged), false, `${PROOF_INPUT_NAMES[i]} + ${delta}`);
+    }
+  });
+});
+
+test('roots, recipient and expiry are constrained to be nonzero', () => {
+  const nonzero = PROOF_INPUT_NAMES.filter((_, i) => provesNonzero(r1cs, i + 1));
+  assert.deepEqual(nonzero, ['credentialRoot', 'policyRoot', 'recipient', 'orderExpiry']);
+});

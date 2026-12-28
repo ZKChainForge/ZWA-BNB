@@ -22,6 +22,8 @@ export type OrderState = (typeof ORDER_STATES)[number];
 export const ORDER_EVENTS = [
   /** The real verifier accepted the proof in a read-only call. */
   'ELIGIBILITY_ACCEPTED',
+  /** The verifier accepted a new proof for the same commitment and recipient. */
+  'PROOF_REPLACED',
   /** 1Click reports the ZEC deposit. */
   'DEPOSIT_SEEN',
   /** 1Click is converting. */
@@ -52,9 +54,12 @@ export const ORDER_TRANSITIONS: Readonly<
 > = {
   AWAITING_ELIGIBILITY: {
     ELIGIBILITY_ACCEPTED: 'AWAITING_PAYMENT',
+    // Anyone can compute the address and send tokens to it before a proof exists.
+    REFUND_REQUIRED: 'REFUND_PENDING',
     EXPIRED_UNFUNDED: 'EXPIRED',
   },
   AWAITING_PAYMENT: {
+    PROOF_REPLACED: 'AWAITING_PAYMENT',
     DEPOSIT_SEEN: 'PAYMENT_DETECTED',
     CONVERSION_STARTED: 'CONVERSION_PENDING',
     BNB_FUNDS_FINALIZED: 'FUNDED',
@@ -64,17 +69,21 @@ export const ORDER_TRANSITIONS: Readonly<
     UNRECOVERABLE_ERROR: 'FAILED',
   },
   PAYMENT_DETECTED: {
+    PROOF_REPLACED: 'PAYMENT_DETECTED',
     CONVERSION_STARTED: 'CONVERSION_PENDING',
     BNB_FUNDS_FINALIZED: 'FUNDED',
     REFUND_REQUIRED: 'REFUND_PENDING',
     UNRECOVERABLE_ERROR: 'FAILED',
   },
   CONVERSION_PENDING: {
+    PROOF_REPLACED: 'CONVERSION_PENDING',
     BNB_FUNDS_FINALIZED: 'FUNDED',
     REFUND_REQUIRED: 'REFUND_PENDING',
     UNRECOVERABLE_ERROR: 'FAILED',
   },
   FUNDED: {
+    // The way out after a root rotation: same order, same recipient, new proof.
+    PROOF_REPLACED: 'FUNDED',
     EXECUTION_SUBMITTED: 'EXECUTION_PENDING',
     REFUND_REQUIRED: 'REFUND_PENDING',
   },
@@ -85,7 +94,7 @@ export const ORDER_TRANSITIONS: Readonly<
   },
   // Surplus or late funds after completion are refunded without reopening the order.
   COMPLETED: {},
-  EXPIRED: { LATE_FUNDS_DETECTED: 'REFUND_PENDING' },
+  EXPIRED: { LATE_FUNDS_DETECTED: 'REFUND_PENDING', UNRECOVERABLE_ERROR: 'FAILED' },
   REFUND_PENDING: {
     REFUND_FINALIZED: 'REFUNDED',
     UNRECOVERABLE_ERROR: 'FAILED',
@@ -132,4 +141,49 @@ export function oneClickStatusToEvent(status: OneClickStatus): OrderEvent | null
     default:
       return fail('UnknownOneClickStatus', String(status));
   }
+}
+
+export type ProviderUpdate =
+  /** Apply this event with `transition`. */
+  | { kind: 'APPLY'; event: OrderEvent }
+  /** Nothing new, or an old status that arrived after the order moved on. */
+  | { kind: 'IGNORE' }
+  /** Money moved for an order that is already complete. Refund it separately. */
+  | { kind: 'SURPLUS_AFTER_COMPLETION' }
+  /** No quote exists in this state, so the status cannot belong to this order. */
+  | { kind: 'UNEXPECTED' };
+
+const ACTIVE_FUNDING: readonly OrderState[] = [
+  'AWAITING_PAYMENT',
+  'PAYMENT_DETECTED',
+  'CONVERSION_PENDING',
+];
+
+/**
+ * What a polled 1Click status means for an order in a given state. Total over
+ * every state and status: a late or repeated status never throws, and money that
+ * moves after expiry always leads to a refund.
+ */
+export function providerUpdate(state: OrderState, status: OneClickStatus): ProviderUpdate {
+  const event = oneClickStatusToEvent(status);
+  if (event === null) return { kind: 'IGNORE' };
+  if (state === 'AWAITING_ELIGIBILITY') return { kind: 'UNEXPECTED' };
+  if (state === 'COMPLETED') return { kind: 'SURPLUS_AFTER_COMPLETION' };
+  if (ACTIVE_FUNDING.includes(state)) {
+    return ORDER_TRANSITIONS[state][event] === undefined
+      ? { kind: 'IGNORE' }
+      : { kind: 'APPLY', event };
+  }
+  if (state === 'EXPIRED') {
+    return {
+      kind: 'APPLY',
+      event: event === 'UNRECOVERABLE_ERROR' ? event : 'LATE_FUNDS_DETECTED',
+    };
+  }
+  if (state === 'REFUND_PENDING' && event === 'UNRECOVERABLE_ERROR') {
+    return { kind: 'APPLY', event };
+  }
+  // FUNDED and later rest on finalized BNB Chain evidence, not on 1Click. A new
+  // deposit after a refund is detected from the chain balance.
+  return { kind: 'IGNORE' };
 }

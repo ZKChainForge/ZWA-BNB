@@ -13,9 +13,13 @@ import {
   UINT64_MAX,
 } from '../encoding.ts';
 import type { Hex } from '../encoding.ts';
-import { parseEligibilityResult, parseLoanTerms } from '../credit/eligibility.ts';
+import type { Principal } from '../authorization.ts';
+import { parseEligibilityResult } from '../credit/eligibility.ts';
+import { loanTermsHash, parseLoanTerms } from '../credit/loan.ts';
+import { ZCASH_ADDRESS_PATTERN } from '../funding-request.ts';
 import { ORDER_STATES } from '../order-state.ts';
-import { ORDER_V1_SCHEMA, parseOrder } from '../order.ts';
+import type { OrderState } from '../order-state.ts';
+import { DIRECTION, ORDER_V1_SCHEMA, orderCommitment, parseOrder } from '../order.ts';
 import { parseProofInputs } from '../proof-inputs.ts';
 
 // ------------------------------------------------------------- primitives
@@ -92,7 +96,10 @@ export const errorResponseSchema = z.discriminatedUnion('mode', [
   z.strictObject({ ...liveFlags, error: errorSchema }),
 ]);
 
-/** Success envelope. The fixture branch may use a narrower data schema. */
+/**
+ * Success envelope. The fixture branch may use a narrower data schema. A LIVE
+ * route that can move money adds a rule tying canFund and canExecute to its data.
+ */
 const envelope = <L extends z.ZodType, F extends z.ZodType>(live: L, fixture: F) =>
   z.discriminatedUnion('mode', [
     z.strictObject({ ...fixtureFlags, data: fixture }),
@@ -114,6 +121,8 @@ export const marketSchema = z.strictObject({
   settlementDecimals: z.number().int().min(0).max(30),
   directions: z.array(z.enum(['BUY', 'SELL'])),
   tradeFeeBps: bpsSchema,
+  /** PAUSED stops new trades and loans. It never stops a refund or a repayment. */
+  status: z.enum(['OPEN', 'PAUSED', 'UNVERIFIED']),
   available: z.boolean(),
   disabledReason: z.string().nullable(),
   borrowEligible: z.boolean(),
@@ -127,42 +136,84 @@ export const marketSchema = z.strictObject({
     })
     .nullable(),
 });
+export const liveMarketSchema = marketSchema
+  .refine((m) => m.available === (m.status === 'OPEN'), 'available must mean OPEN')
+  .refine((m) => (m.disabledReason === null) === m.available, 'say why a market is unavailable')
+  .refine((m) => !m.available || m.token !== null, 'an open market needs a verified token')
+  .refine((m) => m.available || !m.borrowEligible, 'a closed market cannot accept new loans');
 export const marketsResponseSchema = envelope(
-  z.strictObject({ markets: z.array(marketSchema) }),
+  z.strictObject({ markets: z.array(liveMarketSchema) }),
   z.strictObject({
-    markets: z.array(marketSchema.extend({ available: z.literal(false), token: z.null() })),
+    markets: z.array(
+      marketSchema.extend({
+        status: z.literal('UNVERIFIED'),
+        available: z.literal(false),
+        borrowEligible: z.literal(false),
+        token: z.null(),
+      }),
+    ),
   }),
 );
 
 // ----------------------------------------------------------------- orders
 
-export const createOrderRequestSchema = z.strictObject({
-  schema: z.literal(ORDER_V1_SCHEMA),
-  order: orderSchema,
-  /**
-   * Where 1Click returns ZEC if conversion fails. Distinct from order.refundTo,
-   * which receives tokenIn on BNB Chain. Syntax only; the wallet and 1Click
-   * decide whether the address is usable.
-   */
-  zcashRefundAddress: z
-    .string()
-    .max(512)
-    .regex(/^(u1|zs1|t1|t3)[A-Za-z0-9]+$/, 'expected a Zcash address'),
-});
+/**
+ * How the order is paid. The Zcash address is where 1Click returns ZEC if the
+ * conversion fails. It is distinct from order.refundTo, which receives tokenIn
+ * on BNB Chain, and it exists only for a ZEC-funded BUY.
+ */
+export const fundingRouteSchema = z.discriminatedUnion('kind', [
+  z.strictObject({
+    kind: z.literal('ZEC_1CLICK'),
+    zcashRefundAddress: z.string().max(512).regex(ZCASH_ADDRESS_PATTERN, 'expected a Zcash address'),
+  }),
+  z.strictObject({ kind: z.literal('DIRECT_TOKEN') }),
+]);
+
+export const createOrderRequestSchema = z
+  .strictObject({
+    schema: z.literal(ORDER_V1_SCHEMA),
+    order: orderSchema,
+    /** Access key address. The request must be signed by it. */
+    owner: addressSchema,
+    funding: fundingRouteSchema,
+  })
+  .refine(
+    (v) => (v.order.direction === DIRECTION.BUY) === (v.funding.kind === 'ZEC_1CLICK'),
+    'a BUY is funded through ZEC_1CLICK and a SELL through DIRECT_TOKEN',
+  );
 
 export const orderEligibilitySchema = z.strictObject({
-  status: z.enum(['NOT_SUBMITTED', 'PRECHECK_PASSED', 'REJECTED', 'NOT_VERIFIED_FIXTURE']),
+  status: z.enum([
+    'NOT_SUBMITTED',
+    'PRECHECK_PASSED',
+    /** A root rotation or revocation retired the root of the current proof. */
+    'REPLACEMENT_REQUIRED',
+    'REJECTED',
+    'NOT_VERIFIED_FIXTURE',
+  ]),
   rejectionCode: z.string().nullable(),
+  /** 0 before any proof, then +1 for the first proof and for each replacement. */
+  proofRevision: z.number().int().nonnegative(),
 });
 
-export const fundingInstructionSchema = z.strictObject({
-  provider: z.literal('NEAR_INTENTS_1CLICK'),
-  /** EXACT_OUTPUT so the order address receives exactly order.exactInput. */
-  swapType: z.literal('EXACT_OUTPUT'),
-  depositAddress: z.string(),
-  zecAmountZatoshis: positiveAmount,
-  quoteExpiresAt: unixSecondsSchema,
-});
+export const fundingInstructionSchema = z.discriminatedUnion('provider', [
+  z.strictObject({
+    provider: z.literal('NEAR_INTENTS_1CLICK'),
+    /** EXACT_OUTPUT so the order address receives exactly order.exactInput. */
+    swapType: z.literal('EXACT_OUTPUT'),
+    depositAddress: z.string().min(1),
+    zecAmountZatoshis: positiveAmount,
+    quoteExpiresAt: unixSecondsSchema,
+  }),
+  /** SELL: a plain transfer of tokenIn to the order address. */
+  z.strictObject({
+    provider: z.literal('DIRECT_TOKEN_TRANSFER'),
+    token: addressSchema,
+    depositAddress: addressSchema,
+    amount: positiveAmount,
+  }),
+]);
 
 export const executionSchema = z.strictObject({
   transactionHash: bytes32Schema,
@@ -193,6 +244,11 @@ const orderCore = {
   schema: z.literal(ORDER_V1_SCHEMA),
   order: orderSchema,
   orderCommitment: bytes32Schema,
+  /**
+   * Digest of the stored funding request. The client recomputes it to confirm
+   * the ZEC refund address and owner without the server echoing either.
+   */
+  fundingRequestDigest: bytes32Schema.nullable(),
   state: z.enum(ORDER_STATES),
   eligibility: orderEligibilitySchema,
   timeline: z.array(z.strictObject({ state: z.enum(ORDER_STATES), at: unixSecondsSchema })),
@@ -217,7 +273,128 @@ export const fixtureOrderViewSchema = z.strictObject({
   refund: z.null(),
   receipt: z.null(),
 });
-export const orderResponseSchema = envelope(orderViewSchema, fixtureOrderViewSchema);
+
+type LiveOrderView = z.infer<typeof orderViewSchema>;
+const PROVEN: readonly OrderState[] = [
+  'AWAITING_PAYMENT',
+  'PAYMENT_DETECTED',
+  'CONVERSION_PENDING',
+  'FUNDED',
+  'EXECUTION_PENDING',
+  'COMPLETED',
+];
+const PAYABLE: readonly OrderState[] = [
+  'AWAITING_PAYMENT',
+  'PAYMENT_DETECTED',
+  'CONVERSION_PENDING',
+];
+
+/** Every way a LIVE order can contradict itself. Empty means consistent. */
+export function orderContradictions(v: LiveOrderView): string[] {
+  const found: string[] = [];
+  const must = (holds: boolean, message: string) => {
+    if (!holds) found.push(message);
+  };
+  const { state, order, eligibility, funding, execution, refund, receipt } = v;
+  const buy = order.direction === DIRECTION.BUY;
+
+  must(v.orderCommitment === orderCommitment(order), 'orderCommitment is not the hash of order');
+  must(v.fundingRequestDigest !== null, 'a live order needs a funding request');
+  must(v.timeline.at(-1)?.state === state, 'the timeline must end in the current state');
+  must(
+    v.timeline.every((entry, i) => i === 0 || entry.at >= (v.timeline[i - 1]?.at ?? 0)),
+    'the timeline must not go backwards',
+  );
+
+  must(eligibility.status !== 'NOT_VERIFIED_FIXTURE', 'fixture eligibility in a live response');
+  must(
+    (eligibility.rejectionCode !== null) === (eligibility.status === 'REJECTED'),
+    'a rejection code belongs to REJECTED only',
+  );
+  must(
+    (eligibility.proofRevision === 0) === (eligibility.status === 'NOT_SUBMITTED'),
+    'proofRevision disagrees with the eligibility status',
+  );
+  if (PROVEN.includes(state)) {
+    must(
+      eligibility.status === 'PRECHECK_PASSED' ||
+        (eligibility.status === 'REPLACEMENT_REQUIRED' &&
+          state !== 'EXECUTION_PENDING' &&
+          state !== 'COMPLETED'),
+      `${state} requires an accepted proof`,
+    );
+  }
+  if (state === 'AWAITING_ELIGIBILITY') {
+    must(
+      eligibility.status === 'NOT_SUBMITTED' || eligibility.status === 'REJECTED',
+      'an accepted proof must advance the order',
+    );
+  }
+
+  // Never ask for payment while the order could not execute if it arrived.
+  const payable =
+    PAYABLE.includes(state) &&
+    !(state === 'AWAITING_PAYMENT' && eligibility.status !== 'PRECHECK_PASSED');
+  must((funding !== null) === payable, 'funding is shown only while it is payable');
+  if (funding !== null) {
+    must(v.predictedOrderAddress !== null, 'funding requires the order address');
+    if (funding.provider === 'DIRECT_TOKEN_TRANSFER') {
+      must(!buy, 'a BUY is not funded by a direct transfer');
+      must(funding.token === order.tokenIn, 'funding token must be tokenIn');
+      must(funding.amount === order.exactInput, 'funding amount must be exactInput');
+      must(funding.depositAddress === v.predictedOrderAddress, 'pay the order address');
+    } else {
+      must(buy, 'a SELL is not funded through 1Click');
+    }
+  }
+
+  must(
+    (execution !== null) === (state === 'EXECUTION_PENDING' || state === 'COMPLETED'),
+    'execution belongs to EXECUTION_PENDING and COMPLETED',
+  );
+  must((receipt !== null) === (state === 'COMPLETED'), 'a receipt belongs to COMPLETED, always');
+  if (state === 'COMPLETED' && execution !== null && receipt !== null) {
+    must(execution.finalized, 'COMPLETED requires a finalized execution');
+    must(receipt.transactionHash === execution.transactionHash, 'receipt of another transaction');
+    must(receipt.finalizedBlock === execution.blockNumber, 'receipt of another block');
+    must(receipt.recipient === order.recipient, 'receipt for another recipient');
+    must(receipt.tokenOut === order.tokenOut, 'receipt for another token');
+    must(BigInt(receipt.receivedAmount) >= BigInt(order.minOutput), 'received below minOutput');
+    must(BigInt(receipt.protocolFee) <= BigInt(order.maxFee), 'fee above maxFee');
+  }
+  if (state === 'EXECUTION_PENDING' && execution !== null) {
+    must(!execution.finalized, 'a finalized execution must advance the order');
+  }
+
+  // A refund record may also exist after COMPLETED, for surplus or late funds.
+  if (state === 'REFUNDED') {
+    must(refund?.finalized === true, 'REFUNDED requires a finalized refund');
+  } else if (state === 'REFUND_PENDING') {
+    must(refund?.finalized !== true, 'a finalized refund must advance the order');
+  } else {
+    must(refund === null || state === 'COMPLETED' || state === 'FAILED', `no refund in ${state}`);
+  }
+  if (refund !== null) {
+    must(!refund.finalized || refund.transactionReference !== null, 'a final refund has a reference');
+    must(buy || refund.leg === 'ORDER_BNB', 'a SELL has no ZEC refund');
+  }
+  return found;
+}
+
+export const orderResponseSchema = z.discriminatedUnion('mode', [
+  z.strictObject({ ...fixtureFlags, data: fixtureOrderViewSchema }),
+  z.strictObject({ ...liveFlags, data: orderViewSchema }).superRefine((body, ctx) => {
+    const found = orderContradictions(body.data);
+    const proven = body.data.eligibility.status === 'PRECHECK_PASSED';
+    if (body.canFund && !(body.data.state === 'AWAITING_PAYMENT' && proven)) {
+      found.push('canFund requires AWAITING_PAYMENT and an accepted proof');
+    }
+    if (body.canExecute && !(body.data.state === 'FUNDED' && proven)) {
+      found.push('canExecute requires FUNDED and an accepted proof');
+    }
+    for (const message of found) ctx.addIssue({ code: 'custom', message, path: ['data'] });
+  }),
+]);
 
 export const submitProofRequestSchema = z.strictObject({
   proof: groth16ProofSchema,
@@ -284,12 +461,31 @@ export const loanQuoteRequestSchema = z.strictObject({
   borrower: addressSchema,
   collateralAmount: positiveAmount,
   principal: positiveAmount,
-  termSeconds: z.number().int().positive(),
+  /** Fixed in the terms before the loan opens. NONE is a flexible loan. */
+  deadline: z.discriminatedUnion('kind', [
+    z.strictObject({ kind: z.literal('NONE') }),
+    z.strictObject({
+      kind: z.literal('ZWA_POLICY'),
+      termSeconds: z.number().int().positive().max(10 * 365 * 86_400),
+    }),
+  ]),
 });
+/** principalOwed is the debt. ZWA's fee comes out of what the borrower receives. */
+export const disbursementSchema = z
+  .strictObject({
+    principalOwed: positiveAmount,
+    protocolFee: amountSchema,
+    netDisbursement: amountSchema,
+  })
+  .refine(
+    (d) => BigInt(d.principalOwed) === BigInt(d.protocolFee) + BigInt(d.netDisbursement),
+    'principalOwed must equal protocolFee + netDisbursement',
+  );
 export const loanQuoteSchema = z.strictObject({
   terms: loanTermsSchema,
   loanTermsHash: bytes32Schema,
-  standardProtocolFee: amountSchema,
+  standard: disbursementSchema,
+  withWaiver: disbursementSchema,
   /** Set by the upstream market. A fee waiver never changes any of these. */
   marketRisk: z.strictObject({
     borrowRateBps: z.number().int().nonnegative(),
@@ -297,7 +493,15 @@ export const loanQuoteSchema = z.strictObject({
     liquidationThresholdBps: bpsSchema,
   }),
 });
-export const loanQuoteResponseSchema = envelope(loanQuoteSchema, loanQuoteSchema);
+const consistentQuote = loanQuoteSchema.refine(
+  (q) =>
+    q.loanTermsHash === loanTermsHash(q.terms) &&
+    q.standard.principalOwed === q.terms.principal &&
+    q.withWaiver.principalOwed === q.terms.principal &&
+    q.withWaiver.protocolFee === '0',
+  'the quote disagrees with its terms',
+);
+export const loanQuoteResponseSchema = envelope(consistentQuote, consistentQuote);
 
 export const borrowRequestSchema = z.strictObject({
   offerId: bytes32Schema,
@@ -356,8 +560,22 @@ export const lenderPositionResponseSchema = envelope(
 
 // --------------------------------------------------------- private credit
 
+/** Consent covers one borrower commitment and one policy version. Withdrawal stops new checks. */
 export const creditConsentRequestSchema = z.strictObject({
-  decision: z.enum(['OPT_IN', 'OPT_OUT']),
+  decision: z.enum(['GRANT', 'WITHDRAW']),
+  borrowerCommitment: bytes32Schema,
+  policyVersion: chainIdSchema,
+});
+export const creditConsentSchema = z.strictObject({
+  borrowerCommitment: bytes32Schema,
+  policyVersion: chainIdSchema,
+  status: z.enum(['ACTIVE', 'WITHDRAWN']),
+  /** Neither decision changes access to ordinary loans. */
+  affectsStandardBorrowing: z.literal(false),
+});
+export const creditConsentResponseSchema = envelope(creditConsentSchema, creditConsentSchema);
+
+export const creditEligibilityRequestSchema = z.strictObject({
   borrowerCommitment: bytes32Schema,
   offerId: bytes32Schema,
   loanTermsHash: bytes32Schema,
@@ -365,28 +583,38 @@ export const creditConsentRequestSchema = z.strictObject({
 });
 export const creditEligibilitySchema = z.strictObject({
   requestId: reference,
-  status: z.enum([
-    'NOT_REQUESTED',
-    'OPTED_OUT',
-    'PENDING',
-    'READY',
-    'EXPIRED',
-    'REVOKED',
-    'UNAVAILABLE',
-  ]),
+  status: z.enum(['PENDING', 'READY', 'EXPIRED', 'REVOKED', 'UNAVAILABLE']),
   /** The only computed fact ever returned. No score, count or loan history. */
   eligible: z.boolean().nullable(),
   /** True only for a READY, authenticated, positive result. */
   waiverAvailable: z.boolean(),
-  /** Borrowing on standard terms never depends on this check. */
-  standardBorrowingAvailable: z.literal(true),
+  /**
+   * Whether the market accepts an ordinary loan now. False only for the market
+   * reasons listed here. A credit check, or refusing one, can never cause it.
+   */
+  standardBorrowingAvailable: z.boolean(),
+  borrowingDisabledReason: z
+    .enum(['MARKET_PAUSED', 'MARKET_CAP_REACHED', 'MARKET_UNVERIFIED'])
+    .nullable(),
 });
+type CreditView = z.infer<typeof creditEligibilitySchema>;
+const borrowingExplained = (v: CreditView) =>
+  v.standardBorrowingAvailable === (v.borrowingDisabledReason === null);
 export const creditEligibilityResponseSchema = envelope(
-  creditEligibilitySchema.refine(
-    (v) => !v.waiverAvailable || (v.status === 'READY' && v.eligible === true),
-    'a waiver requires a READY and eligible result',
-  ),
-  creditEligibilitySchema.extend({ eligible: z.null(), waiverAvailable: z.literal(false) }),
+  creditEligibilitySchema
+    .refine(
+      (v) => !v.waiverAvailable || (v.status === 'READY' && v.eligible === true),
+      'a waiver requires a READY and eligible result',
+    )
+    .refine((v) => (v.eligible !== null) === (v.status === 'READY'), 'eligible belongs to READY only')
+    .refine(borrowingExplained, 'say why ordinary borrowing is unavailable'),
+  creditEligibilitySchema
+    .extend({
+      status: z.enum(['PENDING', 'REVOKED', 'UNAVAILABLE']),
+      eligible: z.null(),
+      waiverAvailable: z.literal(false),
+    })
+    .refine(borrowingExplained, 'say why ordinary borrowing is unavailable'),
 );
 
 // -------------------------------------------------------------- endpoints
@@ -457,6 +685,12 @@ export const ENDPOINTS = {
     method: 'POST',
     path: '/credit/consent',
     request: creditConsentRequestSchema,
+    response: creditConsentResponseSchema,
+  },
+  requestCreditEligibility: {
+    method: 'POST',
+    path: '/credit/eligibility',
+    request: creditEligibilityRequestSchema,
     response: creditEligibilityResponseSchema,
   },
   creditEligibility: {
@@ -466,6 +700,31 @@ export const ENDPOINTS = {
   },
 } as const;
 export type EndpointName = keyof typeof ENDPOINTS;
+
+/**
+ * Who may call each route. The type requires an entry for every endpoint, so a
+ * new route cannot ship without a decision. A caller who may not see a resource
+ * gets the same 404 as for one that does not exist.
+ */
+export const ENDPOINT_AUTHORIZATION: Readonly<Record<EndpointName, Principal>> = {
+  listMarkets: 'PUBLIC',
+  createOrder: 'ORDER_OWNER',
+  /** First proof and every replacement. */
+  submitProof: 'ORDER_OWNER',
+  getOrder: 'ORDER_OWNER',
+  issueCredential: 'SIGNED_CALLER',
+  /** The complete list, so that nobody learns which credential is in use. */
+  listCredentialLeaves: 'PUBLIC',
+  quoteLoan: 'PUBLIC',
+  borrow: 'BORROWER',
+  repay: 'BORROWER',
+  releaseCollateral: 'BORROWER',
+  lenderSupply: 'LENDER',
+  lenderWithdraw: 'LENDER',
+  creditConsent: 'BORROWER',
+  requestCreditEligibility: 'BORROWER',
+  creditEligibility: 'BORROWER',
+};
 
 export type Market = z.infer<typeof marketSchema>;
 export type OrderView = z.infer<typeof orderViewSchema>;

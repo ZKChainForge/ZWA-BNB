@@ -6,23 +6,19 @@
  * in by hand, so they test the implementation rather than restate it.
  *
  * All addresses, roots and identifiers are synthetic. Never send funds to them.
+ *
+ * credit-v1.json is not generated any more. Version 1 is withdrawn, and the file
+ * is kept unchanged as a record. shared/interface-groups.json pins its hash.
  */
 import { readFileSync, writeFileSync } from 'node:fs';
+import { creditVectors } from './vectors/credit-v2.ts';
+import { feeApplicationVectors, orderPolicyVectors } from './vectors/order-policy.ts';
 import {
   BN254_SCALAR_FIELD,
-  eligibilityResultDigest,
-  EMPTY_HISTORY_HEAD,
   encodeOrder,
   fromHex,
-  HISTORY_HEAD_V1_TYPEHASH,
   keccak,
   keccakUtf8,
-  LOAN_OUTCOME_V1_TYPEHASH,
-  LOAN_TERMS_V1_TYPEHASH,
-  loanOutcomeDigest,
-  loanTermsHash,
-  ELIGIBILITY_RESULT_V1_TYPEHASH,
-  nextHistoryHead,
   ORDER_V1_FIELDS,
   ORDER_V1_SCHEMA,
   ORDER_V1_TYPE,
@@ -31,11 +27,6 @@ import {
   packProofInputs,
   predictOrderAddress,
   PROOF_INPUT_NAMES,
-  recordsDigest,
-  REPAYMENT_RECORD_V1_TYPEHASH,
-  REPAYMENT_SNAPSHOT_V1_TYPEHASH,
-  repaymentRecordDigest,
-  repaymentSnapshotDigest,
   toHex,
   UINT128_MAX,
   UINT256_MAX,
@@ -361,128 +352,6 @@ const proofInputVectors = {
   })),
 };
 
-// ------------------------------------------------------------------ credit
-
-const lendingContract = address('1e');
-const borrowerCommitment = bytes32('b0');
-const outcome = (sequence: number, kind: string, principal: bigint) => ({
-  sourceChainId: '97',
-  sourceContract: lendingContract,
-  loanId: keccakUtf8(`zwa-fixture-loan-${sequence}`),
-  borrowerCommitment,
-  principalToken: base.tokenIn,
-  principal: principal.toString(),
-  outcome: kind,
-  dueAt: '1790000000',
-  closedAt: kind === '1' ? '1789999999' : '1790000001',
-  sequence: sequence.toString(),
-});
-const records = [
-  outcome(1, '1', 100n * E18),
-  outcome(2, '2', 250n * E18),
-  outcome(3, '3', 100n * E18 - 1n),
-  outcome(4, '4', 400n * E18),
-].map((o, i) => ({
-  outcome: o,
-  blockNumber: String(5000 + i * 10),
-  blockHash: keccakUtf8(`zwa-fixture-block-${i}`),
-  transactionHash: keccakUtf8(`zwa-fixture-not-a-real-transaction-${i}`),
-  logIndex: String(i),
-  recordVersion: '1',
-  policyVersion: '1',
-}));
-let head = EMPTY_HISTORY_HEAD;
-const recordVectors = records.map((record) => {
-  const outcomeDigest = loanOutcomeDigest(record.outcome);
-  head = nextHistoryHead(head, outcomeDigest);
-  return { record, outcomeDigest, recordDigest: repaymentRecordDigest(record), headAfter: head };
-});
-const snapshot = {
-  consumerChainId: '97',
-  consumerContract: address('c0'),
-  sourceChainId: '97',
-  sourceContract: lendingContract,
-  borrowerCommitment,
-  snapshotVersion: '7',
-  policyVersion: '1',
-  recordCount: String(records.length),
-  historyHead: head,
-  recordsDigest: recordsDigest(records),
-  finalizedBlockNumber: '6000',
-  finalizedBlockHash: keccakUtf8('zwa-fixture-finalized-block'),
-  issuedAt: '1790000100',
-};
-const terms = {
-  chainId: '97',
-  lender: lendingContract,
-  offerId: keccakUtf8('zwa-fixture-offer'),
-  marketId: keccakUtf8('zwa-fixture-market'),
-  borrower: base.recipient,
-  collateralToken: base.tokenOut,
-  collateralAmount: (2n * E18).toString(),
-  loanToken: base.tokenIn,
-  principal: (250n * E18).toString(),
-  protocolFeeBps: '50',
-  dueAt: '1795000000',
-  offerExpiry: '1790003600',
-};
-const result = {
-  borrowerCommitment,
-  offerId: terms.offerId,
-  loanTermsHash: loanTermsHash(terms),
-  sourceChainId: '97',
-  sourceContract: lendingContract,
-  sourceRecordVersion: snapshot.snapshotVersion,
-  sourceHistoryHead: snapshot.historyHead,
-  policyVersion: '1',
-  destinationChainId: '97',
-  destinationVerifier: address('e5'),
-  nonce: bytes32('77'),
-  expiry: '1790003600',
-  eligible: true,
-};
-
-const creditVectors = {
-  schema: 'zwa.credit.v1',
-  evidence: EVIDENCE,
-  typeHashes: {
-    loanOutcome: LOAN_OUTCOME_V1_TYPEHASH,
-    historyHead: HISTORY_HEAD_V1_TYPEHASH,
-    repaymentRecord: REPAYMENT_RECORD_V1_TYPEHASH,
-    repaymentSnapshot: REPAYMENT_SNAPSHOT_V1_TYPEHASH,
-    loanTerms: LOAN_TERMS_V1_TYPEHASH,
-    eligibilityResult: ELIGIBILITY_RESULT_V1_TYPEHASH,
-  },
-  records: recordVectors,
-  snapshot,
-  snapshotDigest: repaymentSnapshotDigest(snapshot),
-  terms,
-  termsHash: loanTermsHash(terms),
-  result,
-  resultDigest: eligibilityResultDigest(result),
-  // Expected column written by hand from the policy, not computed.
-  thresholds: [
-    { onTime: 0, total: 0, expected: 'INSUFFICIENT_HISTORY' },
-    { onTime: 2, total: 2, expected: 'INSUFFICIENT_HISTORY' },
-    { onTime: 3, total: 3, expected: 'ELIGIBLE' },
-    { onTime: 0, total: 3, expected: 'INELIGIBLE' },
-    { onTime: 3, total: 4, expected: 'INELIGIBLE' },
-    { onTime: 4, total: 5, expected: 'ELIGIBLE' },
-    { onTime: 79, total: 100, expected: 'INELIGIBLE' },
-    { onTime: 80, total: 100, expected: 'ELIGIBLE' },
-    { onTime: 799_999, total: 1_000_000, expected: 'INELIGIBLE' },
-    { onTime: 800_000, total: 1_000_000, expected: 'ELIGIBLE' },
-  ],
-  principalThresholds: [
-    { decimals: 18, principal: '100000000000000000000', qualifying: true },
-    { decimals: 18, principal: '99999999999999999999', qualifying: false },
-    { decimals: 6, principal: '100000000', qualifying: true },
-    { decimals: 6, principal: '99999999', qualifying: false },
-    // A 6-decimal amount misread as 18 decimals must not qualify.
-    { decimals: 18, principal: '100000000', qualifying: false },
-  ],
-};
-
 // -------------------------------------------------------------------- fees
 
 const feeVectors = {
@@ -514,8 +383,10 @@ const files: Record<string, unknown> = {
   'order-v1.json': orderVectors,
   'create2-v1.json': create2Vectors,
   'proof-inputs-v1.json': proofInputVectors,
-  'credit-v1.json': creditVectors,
   'fees-v1.json': feeVectors,
+  'fee-application-v1.json': feeApplicationVectors(validOrders),
+  'order-policy-v1.json': orderPolicyVectors(base),
+  'credit-v2.json': creditVectors,
 };
 const check = process.argv.includes('--check');
 let stale = 0;

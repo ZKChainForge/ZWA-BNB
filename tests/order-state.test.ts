@@ -6,6 +6,8 @@ import {
   ORDER_EVENTS,
   ORDER_STATES,
   ORDER_TRANSITIONS,
+  PROOF_REPLACEMENT_STATES,
+  providerUpdate,
   transition,
 } from '@zwa/shared';
 import type { OrderEvent, OrderState } from '@zwa/shared';
@@ -50,6 +52,10 @@ test('payment is impossible before eligibility, execution before final funds', (
   for (const state of ORDER_STATES) {
     const next = Object.entries(ORDER_TRANSITIONS[state]);
     for (const [event, target] of next) {
+      if (event === 'PROOF_REPLACED') {
+        assert.equal(target, state, 'a new proof must not move the order');
+        continue;
+      }
       if (target === 'AWAITING_PAYMENT') assert.equal(state, 'AWAITING_ELIGIBILITY');
       if (target === 'EXECUTION_PENDING') assert.equal(state, 'FUNDED');
       if (target === 'COMPLETED') assert.equal(state, 'EXECUTION_PENDING');
@@ -96,4 +102,51 @@ test('a 1Click SUCCESS never marks an order funded by itself', () => {
     assert.notEqual(oneClickStatusToEvent(status), 'BNB_FUNDS_FINALIZED');
   }
   rejectsWith('UnknownOneClickStatus', () => oneClickStatusToEvent('DONE' as never));
+});
+
+test('a proof can be replaced in exactly the states that may still execute', () => {
+  const states = ORDER_STATES.filter((s) => ORDER_TRANSITIONS[s].PROOF_REPLACED !== undefined);
+  assert.deepEqual(states, [...PROOF_REPLACEMENT_STATES]);
+  assert.ok(states.includes('FUNDED'));
+});
+
+test('every 1Click status is safe in every state, however late it arrives', () => {
+  for (const state of ORDER_STATES) {
+    for (const status of ONE_CLICK_STATUSES) {
+      const update = providerUpdate(state, status);
+      if (update.kind !== 'APPLY') continue;
+      const next = transition(state, update.event);
+      // Late money must never bring an order back to life.
+      if (['EXPIRED', 'REFUND_PENDING', 'REFUNDED', 'FAILED'].includes(state)) {
+        assert.ok(['REFUND_PENDING', 'FAILED'].includes(next), `${state} + ${status}`);
+      }
+      assert.notEqual(next, 'COMPLETED');
+      assert.notEqual(next, 'FUNDED');
+    }
+  }
+});
+
+test('an expired order that was paid late goes to a refund', () => {
+  for (const status of ['KNOWN_DEPOSIT_TX', 'PROCESSING', 'REFUNDED'] as const) {
+    assert.deepEqual(providerUpdate('EXPIRED', status), {
+      kind: 'APPLY',
+      event: 'LATE_FUNDS_DETECTED',
+    });
+  }
+  assert.deepEqual(providerUpdate('EXPIRED', 'FAILED'), {
+    kind: 'APPLY',
+    event: 'UNRECOVERABLE_ERROR',
+  });
+});
+
+test('a status that cannot belong to the order is reported and not applied', () => {
+  assert.equal(providerUpdate('AWAITING_ELIGIBILITY', 'PROCESSING').kind, 'UNEXPECTED');
+  assert.equal(providerUpdate('COMPLETED', 'KNOWN_DEPOSIT_TX').kind, 'SURPLUS_AFTER_COMPLETION');
+  assert.equal(providerUpdate('FUNDED', 'PROCESSING').kind, 'IGNORE');
+  assert.equal(providerUpdate('PAYMENT_DETECTED', 'KNOWN_DEPOSIT_TX').kind, 'IGNORE');
+  rejectsWith('UnknownOneClickStatus', () => providerUpdate('EXPIRED', 'DONE' as never));
+});
+
+test('tokens sent to the address before a proof exists can be refunded', () => {
+  assert.equal(transition('AWAITING_ELIGIBILITY', 'REFUND_REQUIRED'), 'REFUND_PENDING');
 });

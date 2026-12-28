@@ -1,0 +1,110 @@
+{
+  "schema": "zwa.fee-application.v1",
+  "evidence": "SYNTHETIC_TEST_VECTOR",
+  "sellOrder": {
+    "maxFee": "200000000000000000",
+    "minOutput": "99000000000000000000"
+  },
+  "sell": [
+    {
+      "name": "below the ceiling",
+      "gross": "99500000000000000000",
+      "fee": "199000000000000000",
+      "net": "99301000000000000000",
+      "error": ""
+    },
+    {
+      "name": "exactly at the ceiling",
+      "gross": "100000000000000000000",
+      "fee": "200000000000000000",
+      "net": "99800000000000000000",
+      "error": ""
+    },
+    {
+      "name": "better price, fee capped",
+      "gross": "101000000000000000000",
+      "fee": "200000000000000000",
+      "net": "100800000000000000000",
+      "error": ""
+    },
+    {
+      "name": "much better price",
+      "gross": "200000000000000000000",
+      "fee": "200000000000000000",
+      "net": "199800000000000000000",
+      "error": ""
+    },
+    {
+      "name": "lowest gross that still nets the minimum",
+      "gross": "99198396793587174348",
+      "fee": "198396793587174348",
+      "net": "99000000000000000000",
+      "error": ""
+    },
+    {
+      "name": "one unit too little",
+      "gross": "99198396793587174347",
+      "fee": "0",
+      "net": "0",
+      "error": "InsufficientOutput"
+    },
+    {
+      "name": "gross equals the minimum",
+      "gross": "99000000000000000000",
+      "fee": "0",
+      "net": "0",
+      "error": "InsufficientOutput"
+    },
+    {
+      "name": "no output",
+      "gross": "0",
+      "fee": "0",
+      "net": "0",
+      "error": "InsufficientOutput"
+    }
+  ],
+  "loan": [
+    {
+      "name": "250 USDT, standard fee",
+      "principal": "250000000000000000000",
+      "waived": false,
+      "fee": "1250000000000000000",
+      "net": "248750000000000000000"
+    },
+    {
+      "name": "250 USDT, waived",
+      "principal": "250000000000000000000",
+      "waived": true,
+      "fee": "0",
+      "net": "250000000000000000000"
+    },
+    {
+      "name": "rounds down",
+      "principal": "399",
+      "waived": false,
+      "fee": "1",
+      "net": "398"
+    },
+    {
+      "name": "too small for a fee",
+      "principal": "199",
+      "waived": false,
+      "fee": "0",
+      "net": "199"
+    },
+    {
+      "name": "smallest principal",
+      "principal": "1",
+      "waived": false,
+      "fee": "0",
+      "net": "1"
+    },
+    {
+      "name": "largest principal",
+      "principal": "340282366920938463463374607431768211455",
+      "waived": false,
+      "fee": "1701411834604692317316873037158841057",
+      "net": "338580955086333771146057734394609370398"
+    }
+  ]
+}

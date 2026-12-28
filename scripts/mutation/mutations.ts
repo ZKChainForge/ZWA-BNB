@@ -4,26 +4,51 @@
  *   R  the 25 mutations of the original M00 test report
  *   A  the 26 mutations added by the independent M00 audit
  *   N  mutations of the code written or changed in M00-R1
+ *   G  mutations of the Group A rules corrected in M00-R2: the funding gate, the
+ *      API output, the treasury, the approved parameters and the public inputs
  *
  * R and A keep the names and order of docs/evidence/m00-audit/mut.py. A note
  * marks each one whose target text moved, and says why.
  */
 export interface Mutation {
-  group: 'R' | 'A' | 'N';
+  group: 'R' | 'A' | 'N' | 'G';
   name: string;
   file: string;
   find: string;
   replace: string;
-  suite: keyof typeof SUITES;
+  suite: Suite;
   note?: string;
+  /** Why no test can notice it. The runner reports an error if one does. */
+  equivalent?: string;
 }
 
-export const SUITES = {
-  TS: 'node --test "tests/*.test.ts"',
-  SOL: 'forge test',
-  CIR: 'node --test "tests/circuits/*.test.ts"',
-  SEC: 'node scripts/check-secrets.ts',
-} as const;
+/** Which tests should notice: TypeScript, Solidity, circuit or the secret scanner. */
+export type Suite = 'TS' | 'SOL' | 'CIR' | 'SEC';
+
+/** M00-R2 mutations are listed by file. An empty replacement deletes the text. */
+const inFile =
+  (file: string, suite: Suite) =>
+  (name: string, find: string, replace = '', equivalent?: string): Mutation => ({
+    group: 'G',
+    name,
+    file,
+    find,
+    replace,
+    suite,
+    ...(equivalent === undefined ? {} : { equivalent }),
+  });
+const gate = inFile('shared/src/funding-gate.ts', 'TS');
+const liveOrder = inFile('shared/src/api/live-order.ts', 'TS');
+const schema = inFile('shared/src/api/schemas.ts', 'TS');
+const terms = inFile('shared/src/order-policy.ts', 'TS');
+const roots = inFile('shared/src/root-registry.ts', 'TS');
+const fees = inFile('shared/src/fees.ts', 'TS');
+const liveConfig = inFile('service/src/live-config.ts', 'TS');
+const deployment = inFile('scripts/check-deployment-config.ts', 'TS');
+const solFees = inFile('shared/solidity/ProtocolFeesV1.sol', 'SOL');
+const solTerms = inFile('shared/solidity/OrderPolicyV1.sol', 'SOL');
+const solInputs = inFile('shared/solidity/EligibilityInputsV1.sol', 'SOL');
+const model = inFile('contracts/test/conformance/reference/TestOrderFactory.sol', 'SOL');
 
 /** A published example key, split so that the scanner does not report this file. */
 const EXAMPLE_KEY = ['4c0883a69102937d6231471b5dbb6204', 'fe5129617082792ae468d01a3f362318'].join('');
@@ -1477,17 +1502,19 @@ export const MUTATIONS: readonly Mutation[] = [
     group: 'N',
     name: 'schema: funding shown at any time',
     file: 'shared/src/api/schemas.ts',
-    find: `must((funding !== null) === payable, 'funding is shown only while it is payable');`,
-    replace: '',
+    find: `funding === null || (state === 'AWAITING_PAYMENT' && eligibility.status === 'PRECHECK_PASSED'),`,
+    replace: 'true,',
     suite: 'TS',
+    note: 'Retargeted in M00-R2: the rule was rewritten. Same intent.',
   },
   {
     group: 'N',
     name: 'schema: canFund at any time',
     file: 'shared/src/api/schemas.ts',
-    find: `if (body.canFund && !(body.data.state === 'AWAITING_PAYMENT' && proven)) {`,
+    find: 'if (body.canFund !== (body.data.funding !== null)) {',
     replace: 'if (false) {',
     suite: 'TS',
+    note: 'Retargeted in M00-R2: the rule was rewritten. Same intent.',
   },
   {
     group: 'N',
@@ -1569,4 +1596,103 @@ export const MUTATIONS: readonly Mutation[] = [
     replace: "if (rule !== '32-byte hex value') return true;\n      if (rule === '32-byte hex value') return false;",
     suite: 'TS',
   },
+
+  // ------------------------------------------------- M00-R2: funding gate
+  gate('gate: any network', `if (!SUPPORTED_CHAIN_IDS.includes(release.chainId)) fail('UnsupportedNetwork');`),
+  gate('gate: order of another chain or factory', 'assertOrderDomain(order, release);'),
+  gate('gate: RPC on another chain', `if (observed.chainId !== release.chainId) fail('WrongChain', 'the RPC endpoint serves another chain');`),
+  gate('gate: old chain state', `if (!(age <= MAX_OBSERVATION_AGE_SECONDS)) fail('StaleObservation');`),
+  gate('gate: chain state from the future', 'now > observed.observedAt ? now - observed.observedAt : observed.observedAt - now', 'now - observed.observedAt'),
+  gate('gate: age compared with >=', 'now > observed.observedAt ?', 'now >= observed.observedAt ?', 'at equal times both branches give 0'),
+  gate('gate: probe init code', `if (release.initCodeHash === PROBE_INIT_CODE_HASH) fail('InvalidInitCodeHash', 'test probe');`),
+  gate('gate: factory with other init code', `if (observed.initCodeHash !== release.initCodeHash) fail('InitCodeHashMismatch');`),
+  gate('gate: destination not compared', `if (observed.orderAddress !== destination) fail('DestinationMismatch');`),
+  gate('gate: destination taken from the factory', 'const destination = predictOrderAddress(order, release.initCodeHash);', 'predictOrderAddress(order, release.initCodeHash);\n  const destination = observed.orderAddress;'),
+  gate('gate: direction ignored', 'm.direction === order.direction && '),
+  gate('gate: input token ignored', 'm.tokenIn === order.tokenIn && '),
+  gate('gate: output token ignored', ' && m.tokenOut === order.tokenOut'),
+  gate('gate: ambiguous market', ' || ambiguous !== undefined'),
+  gate('gate: closed market', `if (market.status !== 'OPEN') fail('MarketNotOpen');`),
+  gate('gate: only a paused market is closed', `market.status !== 'OPEN'`, `market.status === 'PAUSED'`),
+  gate('gate: no cap', `if (!(BigInt(order.exactInput) <= market.maxExactInput)) fail('OrderCapExceeded');`),
+  gate('gate: missing cap means no cap', '!(BigInt(order.exactInput) <= market.maxExactInput)', 'BigInt(order.exactInput) > market.maxExactInput'),
+  gate('gate: pause ignored', `if (observed.paused !== false) fail('ProtocolPaused');`),
+  gate('gate: unknown pause state means running', 'observed.paused !== false', 'observed.paused === true'),
+  gate('gate: executed order', `if (observed.executedAt !== 0n) fail('AlreadyExecuted');`),
+  gate('gate: unreadable execution record', 'observed.executedAt !== 0n', 'observed.executedAt > 0n'),
+  gate('gate: any order state', `if (record.state !== 'AWAITING_PAYMENT') fail('OrderNotAwaitingPayment', record.state);`),
+  gate('gate: lifetime, fee and refund terms', 'assertIssuableTerms(order, now);'),
+  gate('gate: policy root', 'observed.isPolicyAuthorized(order.policyRoot, order.policyVersion) !== true', 'false'),
+  gate('gate: any answer authorizes the policy', 'observed.isPolicyAuthorized(order.policyRoot, order.policyVersion) !== true', '!observed.isPolicyAuthorized(order.policyRoot, order.policyVersion)'),
+  gate('gate: replacement proof pending', `  if (record.eligibility === 'REPLACEMENT_REQUIRED') fail('ReplacementProofRequired');
+  if (record.eligibility !== 'PRECHECK_PASSED') fail('EligibilityNotVerified', 'no accepted proof');`, `  if (record.eligibility === 'NOT_SUBMITTED' || record.eligibility === 'REJECTED' || record.eligibility === 'NOT_VERIFIED_FIXTURE') fail('EligibilityNotVerified');`),
+  gate('gate: no accepted proof', `if (record.eligibility !== 'PRECHECK_PASSED') fail('EligibilityNotVerified', 'no accepted proof');`),
+  gate('gate: verifier with another key', `if (observed.verificationKeyHash !== verificationKeyHash) fail('WrongVerifier');`),
+  gate('gate: zero verification key', `parseNonzeroBytes32(release.verificationKeyHash, 'WrongVerifier')`, 'release.verificationKeyHash'),
+  gate('gate: unavailable verifier means verified', 'const { verification } = observed;', `const verification = observed.verification ?? { orderCommitment: commitment, credentialRoot: '456', returned: VERIFY_ELIGIBILITY_SELECTOR };`),
+  gate('gate: proof of another order', `if (verification.orderCommitment !== commitment) fail('EligibilityNotVerified', 'proof of another order');`),
+  gate('gate: any answer from the verifier', 'verification.returned !== VERIFY_ELIGIBILITY_SELECTOR', 'verification.returned === null'),
+  gate('gate: reverted verification', 'verification.returned !== VERIFY_ELIGIBILITY_SELECTOR', 'verification.returned !== null && verification.returned !== VERIFY_ELIGIBILITY_SELECTOR'),
+  gate('gate: retired credential root', '!isRootAccepted(observed.credentialRootAcceptedUntil(verification.credentialRoot), now)', 'false'),
+  gate('gate: funding request changed', `if (record.fundingRequestDigest !== digest) fail('FundingRequestConflict');`),
+  gate('gate: SELL with a quote', `if (quote !== null) fail('QuoteMismatch', 'a direct transfer has no quote');`),
+  gate('gate: quote swap type', `must(quote.swapType === 'EXACT_OUTPUT', 'swapType');`),
+  gate('gate: quote chain', `must(quote.destinationChainId === order.chainId, 'destinationChainId');`),
+  gate('gate: quote token', `must(quote.destinationToken === order.tokenIn, 'destinationToken');`),
+  gate('gate: quote recipient', `must(quote.recipient === destination, 'recipient');`),
+  gate('gate: quote amount', `must(quote.amountOut === order.exactInput, 'amountOut');`),
+  gate('gate: quote refund address', `must(quote.refundAddress === route.zcashRefundAddress, 'refundAddress');`),
+  gate('gate: quote deposit address', `must(ZCASH_ADDRESS_PATTERN.test(quote.depositAddress), 'depositAddress');`),
+  gate('gate: quote expiry is not a time', `must(Number.isSafeInteger(quote.expiresAt), 'expiresAt');`),
+  gate('gate: quote about to expire', `if (expiresAt < now + MIN_QUOTE_REMAINING_SECONDS) fail('QuoteExpiresTooSoon');`),
+  gate('gate: quote lifetime off by one', 'expiresAt < now + MIN_QUOTE_REMAINING_SECONDS', 'expiresAt <= now + MIN_QUOTE_REMAINING_SECONDS'),
+  gate('gate: quote outlives the order', `if (expiresAt + MIN_SETTLEMENT_SECONDS > BigInt(order.expiry)) fail('QuoteOutlivesOrder');`),
+  gate('gate: settlement time off by one', 'expiresAt + MIN_SETTLEMENT_SECONDS > BigInt(order.expiry)', 'expiresAt + MIN_SETTLEMENT_SECONDS > BigInt(order.expiry) + 1n'),
+  gate('gate: SELL pays the recipient', '      depositAddress: destination,', '      depositAddress: order.recipient,'),
+  gate('gate: authorization can be edited', 'Object.freeze(instructionFor(order, destination, input))', 'instructionFor(order, destination, input)'),
+  gate('gate: authorization used twice', '!unused.delete(authorization)', '!unused.has(authorization)'),
+  gate('gate: invented authorization', `if (!unused.delete(authorization)) fail('FundingNotAuthorized', 'not from the gate, or already used');`),
+  gate('gate: authorization of another order', `if (authorization.orderCommitment !== commitment) fail('FundingNotAuthorized', 'another order');`),
+  gate('gate: old authorization', `if (!(age >= 0n && age <= MAX_OBSERVATION_AGE_SECONDS)) fail('FundingNotAuthorized', 'too old');`),
+  gate('gate: authorization from the future', 'age >= 0n && '),
+  gate('gate: payment time shortened', 'MIN_QUOTE_REMAINING_SECONDS = 600n', 'MIN_QUOTE_REMAINING_SECONDS = 60n'),
+  gate('gate: chain state may be an hour old', 'MAX_OBSERVATION_AGE_SECONDS = 60n', 'MAX_OBSERVATION_AGE_SECONDS = 3_600n'),
+
+  // --------------------------------------------------- M00-R2: API output
+  liveOrder('live order: address of an unfunded order', '(unfunded ? null : orderAddress)', 'orderAddress'),
+  liveOrder('live order: authorization not consumed', 'consumeFundingAuthorization(authorization, record.orderCommitment, now)', 'authorization'),
+  liveOrder('live order: address hidden from a refund', '(unfunded ? null : orderAddress)', 'null'),
+  schema('schema: unfunded order shows its address', `v.predictedOrderAddress === null || funding !== null || !UNFUNDED.includes(state),`, 'true,'),
+  schema('schema: any LIVE response may claim funding', '  canFund: z.literal(false),\n  canExecute: z.boolean(),', '  canFund: z.boolean(),\n  canExecute: z.boolean(),'),
+  schema('schema: LIVE waivers enabled', 'LIVE_WAIVERS_ENABLED: boolean = false', 'LIVE_WAIVERS_ENABLED: boolean = true'),
+  schema('schema: LIVE loan reports a waiver', '.refine((v) => !v.waiverApplied || LIVE_WAIVERS_ENABLED, WAIVERS_OFF)'),
+  schema('schema: LIVE credit check offers a waiver', '.refine((v) => !v.waiverAvailable || LIVE_WAIVERS_ENABLED, WAIVERS_OFF)'),
+
+  // --------------------------------- M00-R2: treasury and approved values
+  liveConfig('live config: treasury shared with another job', `if (otherAddresses.includes(treasury)) refuse('the treasury must be a dedicated address');`),
+  liveConfig('live config: contracts pay another treasury', `if (config.observed.treasury !== treasury) refuse('the contracts pay fees to another address');`),
+  deployment('deployment: treasury without a checksum', "if (checksumAddress(address) !== value) throw new ZwaError('UnsafeLiveConfig', `${name}: no checksum`);"),
+  deployment('deployment: refusal does not stop it', 'process.exitCode = 1;'),
+  terms('policy: default lifetime', 'DEFAULT_ORDER_LIFETIME_SECONDS = 7_200n', 'DEFAULT_ORDER_LIFETIME_SECONDS = 3_600n'),
+  terms('policy: shortest lifetime', 'MIN_ORDER_LIFETIME_SECONDS = 1_800n', 'MIN_ORDER_LIFETIME_SECONDS = 1_799n'),
+  terms('policy: longest lifetime', 'MAX_ORDER_LIFETIME_SECONDS = 86_400n', 'MAX_ORDER_LIFETIME_SECONDS = 86_401n'),
+  roots('root: default grace', 'DEFAULT_ROOT_GRACE_SECONDS = 0n', 'DEFAULT_ROOT_GRACE_SECONDS = 1n'),
+  roots('root: longest grace', 'MAX_ROOT_GRACE_SECONDS = 3_600n', 'MAX_ROOT_GRACE_SECONDS = 3_601n'),
+  fees('fees: trading rate', 'TRADE_FEE_BPS = 20n', 'TRADE_FEE_BPS = 21n'),
+  fees('fees: lending rate', 'LOAN_FEE_BPS = 50n', 'LOAN_FEE_BPS = 49n'),
+  solFees('sol fees: zero treasury', 'treasury == address(0) || '),
+  solFees('sol fees: factory as treasury', 'treasury == factory || '),
+  solFees('sol fees: token as treasury', ' || treasury == settlementToken'),
+  solFees('sol fees: trading rate', 'TRADE_FEE_BPS = 20;', 'TRADE_FEE_BPS = 21;'),
+  solTerms('sol policy: shortest lifetime', 'MIN_LIFETIME = 30 minutes', 'MIN_LIFETIME = 29 minutes'),
+  solTerms('sol policy: longest lifetime', 'MAX_LIFETIME = 1 days', 'MAX_LIFETIME = 25 hours'),
+
+  // --------------------------- M00-R2: public inputs and refund recovery
+  solInputs('sol inputs: credential root not taken from the prover', 'inputs[0] = credentialRoot;', 'inputs[0] = order.policyRoot;'),
+  solInputs('sol inputs: zero credential root', 'credentialRoot == 0 || '),
+  solInputs('sol inputs: limbs swapped', 'inputs[2] = digest >> 128;\n        inputs[3] = uint256(uint128(digest));', 'inputs[3] = digest >> 128;\n        inputs[2] = uint256(uint128(digest));'),
+  solInputs('sol inputs: refund address as recipient', 'uint256(uint160(order.recipient))', 'uint256(uint160(order.refundTo))'),
+  model('factory model: any answer from the verifier', '== IEligibilityVerifierV1.verifyEligibility.selector', '!= bytes4(0)'),
+  model('factory model: refund needs the verifier', '        amount = ITestToken(order.tokenIn).balanceOf(address(account));', '        verifier.verifyEligibility(order, 1, "");\n        amount = ITestToken(order.tokenIn).balanceOf(address(account));'),
+  model('factory model: refund stops when paused', '        amount = ITestToken(order.tokenIn).balanceOf(address(account));', '        require(!paused, "paused");\n        amount = ITestToken(order.tokenIn).balanceOf(address(account));'),
 ];

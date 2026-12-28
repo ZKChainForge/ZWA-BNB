@@ -18,7 +18,7 @@ Requires Node 24 (`.nvmrc`), Foundry 1.7.1, circom 2.2.2 and Python 3.
 git submodule update --init
 npm ci
 npm test              # every check, in parallel
-npm run test:mutations  # breaks the code 191 ways; every one must be caught
+npm run test:mutations  # breaks the code in 281 ways; a test must notice each one
 npm run check:deployment  # refuses to go on without a treasury address
 npm run fixture-api   # synthetic API on http://127.0.0.1:8787
 ```

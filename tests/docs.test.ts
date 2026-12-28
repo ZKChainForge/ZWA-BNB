@@ -4,6 +4,7 @@ import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { test } from 'node:test';
+import { MUTATIONS } from '../scripts/mutation/mutations.ts';
 import {
   API_REQUEST_V1_TYPE,
   DEFAULT_ORDER_LIFETIME_SECONDS,
@@ -105,6 +106,10 @@ test('Group B lists the waiver requirements of the manifest, with the same state
     groups: { B: { waiverRequirements: { id: string; met: boolean }[] } };
   };
   assert.deepEqual(rows, groups.B.waiverRequirements.map(({ id, met }) => [id, met]));
+});
+
+test('README states the number of mutations', () => {
+  assert.ok(read('README.md').includes(`in ${MUTATIONS.length} ways`));
 });
 
 test('the state table lists exactly the possible transitions', () => {

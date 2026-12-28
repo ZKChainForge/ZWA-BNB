@@ -54,4 +54,5 @@ Do not edit another owner's files. Ask for the change instead.
 ## Before committing
 
 Run `npm test`. Every line must say PASS. After changing a rule or its tests, also
-run `npm run test:mutations`. Every mutation must be caught.
+run `npm run test:mutations`. Every mutation must be BEHAVIORAL, or EQUIVALENT with a
+reason. A mutant that does not compile, or a broken tool, is not a detection.

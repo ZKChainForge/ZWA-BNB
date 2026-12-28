@@ -1,0 +1,240 @@
+{
+  "schema": "zwa.credit.v1",
+  "evidence": "SYNTHETIC_TEST_VECTOR",
+  "typeHashes": {
+    "loanOutcome": "0xefee27c20aaf3283d665fc86cfb92865511c11674d535da4c775b992d775a8a0",
+    "historyHead": "0xfde49e9e5fc3ecf753443f0551b497d76e9671d37cfc2522aa9b100a30b595a4",
+    "repaymentRecord": "0xf0d520fe4dcdb219db92fb5dc9414a6195cd5f1d23152f9108459b1729ec22a2",
+    "repaymentSnapshot": "0xc64c458058fb0798c7a87ace80cc20d1173872c747d3c0c11f7028f8e55f594d",
+    "loanTerms": "0xe1fe1e1c9471d9500967ced93bf6061c7acc5d9f61973c962ae54eb9e5636861",
+    "eligibilityResult": "0x4ad3bf409dc94372fe162e0e2e0ca6dfe4e08f07f38006ee3182fe1983639d80"
+  },
+  "records": [
+    {
+      "record": {
+        "outcome": {
+          "sourceChainId": "97",
+          "sourceContract": "0x1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e",
+          "loanId": "0x712c6f75efac6067e322de25a7257790435b980e179114db6c8e45bdd113e8db",
+          "borrowerCommitment": "0xb0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0",
+          "principalToken": "0xa1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1",
+          "principal": "100000000000000000000",
+          "outcome": "1",
+          "dueAt": "1790000000",
+          "closedAt": "1789999999",
+          "sequence": "1"
+        },
+        "blockNumber": "5000",
+        "blockHash": "0xd5ad5e504cd9994ebbb8407b7dc47b0bf9b52f6e03141d9b7ff1bbc9b45419d7",
+        "transactionHash": "0x5e1fc8d8b64b0339f61cacec5ce674bec7b413500b70934a566a3a950959dd7a",
+        "logIndex": "0",
+        "recordVersion": "1",
+        "policyVersion": "1"
+      },
+      "outcomeDigest": "0xb903ca34264f78ca68449d93e81f7ccc61ece99cba1bf7c6f45dd34669be1aa8",
+      "recordDigest": "0xf00a7ae461c28d583659f87bd241a091eaca7cb3f5433e1c29d07b50cc6687c1",
+      "headAfter": "0x0d725ba588c31185f3b526f5d4cf634e9d4a279635ffc8a0408ccf711d0a82d5"
+    },
+    {
+      "record": {
+        "outcome": {
+          "sourceChainId": "97",
+          "sourceContract": "0x1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e",
+          "loanId": "0xfbdca0b87f70bbc87b13d3d990369fdd4d1381575a23378c7efddea9631ca770",
+          "borrowerCommitment": "0xb0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0",
+          "principalToken": "0xa1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1",
+          "principal": "250000000000000000000",
+          "outcome": "2",
+          "dueAt": "1790000000",
+          "closedAt": "1790000001",
+          "sequence": "2"
+        },
+        "blockNumber": "5010",
+        "blockHash": "0x1e289bf9d36b693f9b6285021ce6f3eef78c4e9a062499e4645836a9b4229ea7",
+        "transactionHash": "0x04d9d2111b33931c5b1b59d1eac8d7898e66d41fd30b0a348294a4141fb513d4",
+        "logIndex": "1",
+        "recordVersion": "1",
+        "policyVersion": "1"
+      },
+      "outcomeDigest": "0x68914842cfd2ab893619585944726045f6f2d182615c04993f7443bac37863b9",
+      "recordDigest": "0x5bdd23475de70859cc0850911b16b801143f96e8df207bdd3547cf49d97d75ed",
+      "headAfter": "0x8065bf0b39269bab1077cbbfe1b325d3adf47bc0a132891564ac716426777c3d"
+    },
+    {
+      "record": {
+        "outcome": {
+          "sourceChainId": "97",
+          "sourceContract": "0x1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e",
+          "loanId": "0x87ccf82a66392b73267f7cdd689ba97b3b0a321e9bef85bb8693d11e07da1068",
+          "borrowerCommitment": "0xb0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0",
+          "principalToken": "0xa1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1",
+          "principal": "99999999999999999999",
+          "outcome": "3",
+          "dueAt": "1790000000",
+          "closedAt": "1790000001",
+          "sequence": "3"
+        },
+        "blockNumber": "5020",
+        "blockHash": "0xdbec96d601d5d244f9f85ca62efe173aff2c629f0db0f41357725a8f2b945936",
+        "transactionHash": "0x45686b01ec9cd81a6580a4974eeb4fefe5fbb6b15130be91efc3dead6d29ea8e",
+        "logIndex": "2",
+        "recordVersion": "1",
+        "policyVersion": "1"
+      },
+      "outcomeDigest": "0xef84bdbc767068aa87f08fce82e9bbfd59b8847dc0f6ff9b2e8466877023eb6e",
+      "recordDigest": "0xdae273fee4dda5b32b0d23b014eda10b9b0f7bd637f842ca53416928ff71571a",
+      "headAfter": "0x4d67db40e387e0caed488a3361c1aa5b984360857423698260d6d9c10c29725f"
+    },
+    {
+      "record": {
+        "outcome": {
+          "sourceChainId": "97",
+          "sourceContract": "0x1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e",
+          "loanId": "0x70aabd907fa17ceedd60af3c4d04977f301b9c3efadbcb4beef109c7027f928a",
+          "borrowerCommitment": "0xb0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0",
+          "principalToken": "0xa1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1",
+          "principal": "400000000000000000000",
+          "outcome": "4",
+          "dueAt": "1790000000",
+          "closedAt": "1790000001",
+          "sequence": "4"
+        },
+        "blockNumber": "5030",
+        "blockHash": "0x80c42134631e1a1c4cb16e2c99ff940d2c8722457ad602f9595f864645a306ef",
+        "transactionHash": "0x727e9ddcd2658936be26157040b662e6373742d6a71760bb65585f1621333ca1",
+        "logIndex": "3",
+        "recordVersion": "1",
+        "policyVersion": "1"
+      },
+      "outcomeDigest": "0xe3047a4efbddd0641d3beb8e3a5e8eae4cb16fa4f1c617381169f59fbfc79df8",
+      "recordDigest": "0xbeb5d3c68f2016db7a0608b9bcd93e16c00df8f752cb5d8694228a0e32d3d45e",
+      "headAfter": "0x14390adfab1671068309a9f7c611bd8dba20c812d724e7b413819d76c8851be0"
+    }
+  ],
+  "snapshot": {
+    "consumerChainId": "97",
+    "consumerContract": "0xc0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0",
+    "sourceChainId": "97",
+    "sourceContract": "0x1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e",
+    "borrowerCommitment": "0xb0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0",
+    "snapshotVersion": "7",
+    "policyVersion": "1",
+    "recordCount": "4",
+    "historyHead": "0x14390adfab1671068309a9f7c611bd8dba20c812d724e7b413819d76c8851be0",
+    "recordsDigest": "0x4c4acd5f92c833a1593c13964f2f736de4929654068bace58e45bed59d1b80ef",
+    "finalizedBlockNumber": "6000",
+    "finalizedBlockHash": "0xba40ccb41b38bbfc58112d63a810babc478d5901e8cbfb3a8c9528ca963aa0c2",
+    "issuedAt": "1790000100"
+  },
+  "snapshotDigest": "0x6d012d7030d69b44a3e897cdd1f257cb2e0822cfb0584a50fabe8329cd6dcfb2",
+  "terms": {
+    "chainId": "97",
+    "lender": "0x1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e",
+    "offerId": "0xace4f30c1c2bac1db39fc2c555f554b6bd46ca10e50dc91b4e372de3d57b5c7d",
+    "marketId": "0x0b00864d2ca0bc9e10e22deda8006fd15a8b8098d67f6d3b22cd414faf26c4e0",
+    "borrower": "0xc3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3",
+    "collateralToken": "0xb2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2",
+    "collateralAmount": "2000000000000000000",
+    "loanToken": "0xa1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1",
+    "principal": "250000000000000000000",
+    "protocolFeeBps": "50",
+    "dueAt": "1795000000",
+    "offerExpiry": "1790003600"
+  },
+  "termsHash": "0xa5567b430f0855627a655a47571b473bd3d47c3477a2552c1abab905157433a1",
+  "result": {
+    "borrowerCommitment": "0xb0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0",
+    "offerId": "0xace4f30c1c2bac1db39fc2c555f554b6bd46ca10e50dc91b4e372de3d57b5c7d",
+    "loanTermsHash": "0xa5567b430f0855627a655a47571b473bd3d47c3477a2552c1abab905157433a1",
+    "sourceChainId": "97",
+    "sourceContract": "0x1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e",
+    "sourceRecordVersion": "7",
+    "sourceHistoryHead": "0x14390adfab1671068309a9f7c611bd8dba20c812d724e7b413819d76c8851be0",
+    "policyVersion": "1",
+    "destinationChainId": "97",
+    "destinationVerifier": "0xe5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5",
+    "nonce": "0x7777777777777777777777777777777777777777777777777777777777777777",
+    "expiry": "1790003600",
+    "eligible": true
+  },
+  "resultDigest": "0xc81f213eeeb66f943d46f609cefbf753608911ffcae6dc09bee0eafda0e53b59",
+  "thresholds": [
+    {
+      "onTime": 0,
+      "total": 0,
+      "expected": "INSUFFICIENT_HISTORY"
+    },
+    {
+      "onTime": 2,
+      "total": 2,
+      "expected": "INSUFFICIENT_HISTORY"
+    },
+    {
+      "onTime": 3,
+      "total": 3,
+      "expected": "ELIGIBLE"
+    },
+    {
+      "onTime": 0,
+      "total": 3,
+      "expected": "INELIGIBLE"
+    },
+    {
+      "onTime": 3,
+      "total": 4,
+      "expected": "INELIGIBLE"
+    },
+    {
+      "onTime": 4,
+      "total": 5,
+      "expected": "ELIGIBLE"
+    },
+    {
+      "onTime": 79,
+      "total": 100,
+      "expected": "INELIGIBLE"
+    },
+    {
+      "onTime": 80,
+      "total": 100,
+      "expected": "ELIGIBLE"
+    },
+    {
+      "onTime": 799999,
+      "total": 1000000,
+      "expected": "INELIGIBLE"
+    },
+    {
+      "onTime": 800000,
+      "total": 1000000,
+      "expected": "ELIGIBLE"
+    }
+  ],
+  "principalThresholds": [
+    {
+      "decimals": 18,
+      "principal": "100000000000000000000",
+      "qualifying": true
+    },
+    {
+      "decimals": 18,
+      "principal": "99999999999999999999",
+      "qualifying": false
+    },
+    {
+      "decimals": 6,
+      "principal": "100000000",
+      "qualifying": true
+    },
+    {
+      "decimals": 6,
+      "principal": "99999999",
+      "qualifying": false
+    },
+    {
+      "decimals": 18,
+      "principal": "100000000",
+      "qualifying": false
+    }
+  ]
+}

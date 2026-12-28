@@ -1,0 +1,27 @@
+{
+  "name": "zwa-bnb",
+  "version": "0.1.0-m00",
+  "private": true,
+  "type": "module",
+  "description": "ZWA Protocol for BNB Chain. M00: shared interfaces, vectors and fixtures only.",
+  "license": "UNLICENSED",
+  "engines": { "node": ">=24.0.0 <25" },
+  "workspaces": ["shared", "service"],
+  "scripts": {
+    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "test": "bash scripts/test-all.sh",
+    "test:ts": "node --test \"tests/*.test.ts\"",
+    "test:circuits": "node --test \"tests/circuits/*.test.ts\"",
+    "test:solidity": "forge test",
+    "test:cast": "node scripts/verify-vectors-cast.ts",
+    "vectors": "node scripts/generate-vectors.ts",
+    "vectors:check": "node scripts/generate-vectors.ts --check",
+    "check:secrets": "bash scripts/check-secrets.sh",
+    "fixture-api": "node service/src/fixture-server.ts"
+  },
+  "devDependencies": {
+    "@types/node": "24.10.1",
+    "circomlib": "2.0.5",
+    "typescript": "5.9.3"
+  }
+}

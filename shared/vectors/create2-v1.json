@@ -1,0 +1,89 @@
+{
+  "schema": "zwa.order-address.v1",
+  "evidence": "SYNTHETIC_TEST_VECTOR",
+  "notice": "Probe init code only. The production init-code hash is published by V03.",
+  "eip1014": [
+    {
+      "deployer": "0x0000000000000000000000000000000000000000",
+      "salt": "0x0000000000000000000000000000000000000000000000000000000000000000",
+      "initCode": "0x00",
+      "initCodeHash": "0xbc36789e7a1e281436464229828f817d6612f7b477d66591ff96a9e064bcc98a",
+      "expected": "0x4d1a2e2bb4f88f0250f26ffff098b0b30b26bf38"
+    },
+    {
+      "deployer": "0xdeadbeef00000000000000000000000000000000",
+      "salt": "0x0000000000000000000000000000000000000000000000000000000000000000",
+      "initCode": "0x00",
+      "initCodeHash": "0xbc36789e7a1e281436464229828f817d6612f7b477d66591ff96a9e064bcc98a",
+      "expected": "0xb928f69bb1d91cd65274e3c79d8986362984fda3"
+    },
+    {
+      "deployer": "0xdeadbeef00000000000000000000000000000000",
+      "salt": "0x000000000000000000000000feed000000000000000000000000000000000000",
+      "initCode": "0x00",
+      "initCodeHash": "0xbc36789e7a1e281436464229828f817d6612f7b477d66591ff96a9e064bcc98a",
+      "expected": "0xd04116cdd17bebe565eb2422f2497e06cc1c9833"
+    },
+    {
+      "deployer": "0x0000000000000000000000000000000000000000",
+      "salt": "0x0000000000000000000000000000000000000000000000000000000000000000",
+      "initCode": "0xdeadbeef",
+      "initCodeHash": "0xd4fd4e189132273036449fc9e11198c739161b4c0116a9a2dccdfa1c492006f1",
+      "expected": "0x70f2b2914a2a4b783faefb75f459a580616fcb5e"
+    },
+    {
+      "deployer": "0x00000000000000000000000000000000deadbeef",
+      "salt": "0x00000000000000000000000000000000000000000000000000000000cafebabe",
+      "initCode": "0xdeadbeef",
+      "initCodeHash": "0xd4fd4e189132273036449fc9e11198c739161b4c0116a9a2dccdfa1c492006f1",
+      "expected": "0x60f3f640a8508fc6a86d45df051962668e1e8ac7"
+    },
+    {
+      "deployer": "0x00000000000000000000000000000000deadbeef",
+      "salt": "0x00000000000000000000000000000000000000000000000000000000cafebabe",
+      "initCode": "0xdeadbeefdeadbeefdeadbeefdeadbeefdeadbeefdeadbeefdeadbeefdeadbeefdeadbeefdeadbeefdeadbeef",
+      "initCodeHash": "0xdba4863677690f1376cf73b7bcb3dee7f78ba4cceb9f1973dc10536d2f470ca8",
+      "expected": "0x1d8bfdc5d46dc4f61d6b6115972536ebe6a8854c"
+    }
+  ],
+  "probeInitCode": "0x600a600c600039600a6000f3602a60005260206000f3",
+  "probeInitCodeHash": "0xfb9fb2e46931e8f1035a5e589b31d7d69ea44e15806b1c71dfee37cebbbf6b16",
+  "orders": [
+    {
+      "name": "buy",
+      "factory": "0xfafafafafafafafafafafafafafafafafafafafa",
+      "commitment": "0xfa7b3df841501a7bbe4b8c55dcc428991b36593fd4d7f628cca3037f498d9f86",
+      "predicted": "0xdfcb776405d5d64a8305ec18d96e25c7e94008df"
+    },
+    {
+      "name": "sell",
+      "factory": "0xfafafafafafafafafafafafafafafafafafafafa",
+      "commitment": "0x052a2cbeb4b2c326740aef11308ee4f265c8ea7396268161021f582fe145e374",
+      "predicted": "0x312dce7e2990b0e81f22a217b9e1d1beae4ec0ea"
+    },
+    {
+      "name": "buy-bnb-mainnet-chain-id",
+      "factory": "0xfafafafafafafafafafafafafafafafafafafafa",
+      "commitment": "0x0cce9ffe068f07cf6c964fc5e3a481ecd4d20090d321b6d330fbb448b566207a",
+      "predicted": "0xf22ca66c7561526cbba90f58878f1ec72f4f9a93"
+    },
+    {
+      "name": "every-field-at-maximum",
+      "factory": "0xfafafafafafafafafafafafafafafafafafafafa",
+      "commitment": "0xd85696cf62d48da0b5b7b65147bcc9cc7566b72486d71c21011625d35e64f0e8",
+      "predicted": "0x8b17f6112e802d9788f8dbb4da4bd1493fdcdb80"
+    },
+    {
+      "name": "every-field-at-minimum",
+      "factory": "0xfafafafafafafafafafafafafafafafafafafafa",
+      "commitment": "0x29ebbac05473bb653ae869f4c936d7ed08328c586ccf8d4eb347cb07210a8872",
+      "predicted": "0xf3357dff5c7d464419da23c11c26ba1728668153"
+    },
+    {
+      "name": "starter-candidate-compatibility",
+      "factory": "0x0000000000000000000000000000000000000001",
+      "commitment": "0x38b2c7e2d6c941ded2a1719925141b52f2a3fbff204351975e715c5c204dca9c",
+      "predicted": "0xe8aeaf57e1bdea98ca90bcab7e80b9c7f65f423f"
+    }
+  ]
+}

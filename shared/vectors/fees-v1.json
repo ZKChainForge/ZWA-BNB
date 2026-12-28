@@ -1,0 +1,56 @@
+{
+  "schema": "zwa.fees.v1",
+  "evidence": "SYNTHETIC_TEST_VECTOR",
+  "tradeFeeBps": 20,
+  "loanFeeBps": 50,
+  "cases": [
+    {
+      "name": "250 USDT loan at 0.50%",
+      "amount": "250000000000000000000",
+      "bps": 50,
+      "fee": "1250000000000000000"
+    },
+    {
+      "name": "100 USDT trade at 0.20%",
+      "amount": "100000000000000000000",
+      "bps": 20,
+      "fee": "200000000000000000"
+    },
+    {
+      "name": "rounds down to zero",
+      "amount": "199",
+      "bps": 50,
+      "fee": "0"
+    },
+    {
+      "name": "first nonzero unit",
+      "amount": "200",
+      "bps": 50,
+      "fee": "1"
+    },
+    {
+      "name": "rounds down",
+      "amount": "399",
+      "bps": 50,
+      "fee": "1"
+    },
+    {
+      "name": "zero amount",
+      "amount": "0",
+      "bps": 50,
+      "fee": "0"
+    },
+    {
+      "name": "zero rate",
+      "amount": "250000000000000000000",
+      "bps": 0,
+      "fee": "0"
+    },
+    {
+      "name": "largest amount at 100%",
+      "amount": "340282366920938463463374607431768211455",
+      "bps": 10000,
+      "fee": "340282366920938463463374607431768211455"
+    }
+  ]
+}

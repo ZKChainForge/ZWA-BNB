@@ -1,0 +1,22 @@
+node_modules/
+.next/
+out/
+build/
+coverage/
+contracts/out/
+contracts/cache/
+contracts/broadcast/
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+keystore/
+# ZK artifacts are never committed from development machines.
+*.zkey
+*.ptau
+*.wtns
+*.r1cs
+*.sym
+*.wasm
+.DS_Store

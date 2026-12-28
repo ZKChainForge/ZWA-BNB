@@ -1,0 +1,10 @@
+{
+  "name": "@zwa/service",
+  "version": "0.1.0-m00",
+  "private": true,
+  "type": "module",
+  "license": "UNLICENSED",
+  "dependencies": {
+    "@zwa/shared": "0.1.0-m00"
+  }
+}

@@ -29,14 +29,15 @@ route, oracle, transfer-rule, independent-review, or final-acceptance evidence.
 | Read-only chain ID and pinned block | USER-LOCAL / PARTIAL | User-local calls at block `142317194` returned `chain_id=56` and timestamp `1798610938`. A later local probe reported Foundry `cast`/`forge`/`anvil` `1.7.1`. A user-local Anvil fork was subsequently started at block `142317194`; labeled verification returned matching chain ID, block number, timestamp, `paused=false`, and a zero provider. A later clean snapshot check also returned `chain_id=56`, `block_number=142317194`, and `timestamp=1798610938`. Basic fork verification is reported, but execution tests and independent reviewer reproduction remain |
 | Local Anvil account/pool inventory | USER-LOCAL / PARTIAL / FUNDING BLOCKED | A user-reported batch pinned contract reads to block `142317194` and returned `chain_id=56`, `latest_block=142317194`, and `pinned_timestamp=1798610938`. It reported ten local Anvil accounts, each with `10,000 BNB` but zero USDT, XAUt, and NVDAB balances and zero allowances to Moolah, the candidate SwapRouter, and the candidate SmartRouter. Factory `getPool` returned all three candidate pool addresses; factory/quoter/router and pool code was non-empty; pool `token0`/`token1`/`fee` matched the candidates; and all three pools reported `unlocked=true`. These are user-local reads with paste artifacts, not independent review, a router/quote check, or execution evidence. The accounts are local test accounts, not the intended MetaMask wallet. |
 | Item-2 Moolah/oracle batch | USER-LOCAL / PARTIAL | The user-reported pinned batch was saved to and successfully read from the user-local `/tmp/v01-item2-output.txt`. It returned matching market parameters/accounting, empty supply/borrow whitelists, three-address liquidation whitelists, zero brokers/providers, `paused=false`, `minLoanValue=1500000000`, and both `minLoan=15014808204443550407`. Local arithmetic reproduced both `getPrice` values and the minimum-loan floor. Feed `updatedAt` ages were XAU `400`s, Chainlink USDT `311`s, Atlas USDT `77578`s, Atlas NVDAB `1828`s, and APRO NVDAB `2261`s; APRO/Atlas NVDAB difference was `0.09207655` USD and Chainlink/Atlas USDT difference was `0.00005996` USD. Switch reads were global enabled; NVDAB registered/enabled; XAUt/USDT unregistered with per-stock `enabled=false` but `isEnabled=true`. The current switch source says unregistered tokens pass through and registered stocks require global plus per-stock enablement. These are user-local reads, not independent reproduction, quote-size liquidity, transfer-rule proof, or execution evidence. |
-| Tokenized gold purchase | QUOTE AND CONTRACT CONFIGURATION OBSERVED / EXECUTION NOT RUN / NO-GO | The user approved `100 USDT input -> XAUt output` on the local fork and reported pinned QuoterV2 exact-input quotes: fee `500` returned `28084` raw XAUt units (`0.028084 XAUt` at 6 decimals); fee `2500` returned `28011` (`0.028011 XAUt`). Fee `500` returned `0.000073 XAUt` more at this snapshot. Later user-local batches reported matching factory/getPool addresses, pool `token0=XAUt`, `token1=USDT`, fees `500`/`2500`, and matching QuoterV2/SwapRouter `factory`, `WETH9`, and `deployer` values. The pool batch display contains an artifact. Five pinned XAUt `isBlocked` reads returned `false` for the first local account, candidate SwapRouter, both candidate pools, and SmartRouter; this is partial evidence only. A subsequent user-local raw EIP-1967 storage read at the same block returned the current XAUt implementation address `0x9151434b16b9763660705744891fA906F660EcC5`, supporting the proxy implementation address. The user-local reference comparison returned `bytecode_equal=True` with matching 17,861-byte hashes; Sourcify source identifies `isTrusted` as unused and checks caller/`from` rather than treating recipient blocked status as a universal gate. Independent reviewer reproduction, a verified selected router path, complete historical router/quoter identity proof, complete transfer-rule proof, a funded account, minimum-output validation, or execution remain |
+| Tokenized gold purchase | QUOTE AND CONTRACT CONFIGURATION OBSERVED / EXECUTION NOT RUN / NO-GO | The user approved `100 USDT input -> XAUt output` on the local fork and reported pinned QuoterV2 exact-input quotes: fee `500` returned `28084` raw XAUt units (`0.028084 XAUt` at 6 decimals); fee `2500` returned `28011` (`0.028011 XAUt`). Fee `500` returned `0.000073 XAUt` more at this snapshot. Later user-local batches reported matching factory/getPool addresses, pool `token0=XAUt`, `token1=USDT`, fees `500`/`2500`, and matching QuoterV2/SwapRouter `factory`, `WETH9`, and `deployer` values. The pool batch display contains an artifact. Five pinned XAUt `isBlocked` reads returned `false` for the first local account, candidate SwapRouter, both candidate pools, and SmartRouter; this is partial evidence only. A subsequent user-local raw EIP-1967 storage read at the same block returned the current XAUt implementation address `0x9151434b16b9763660705744891fA906F660EcC5`, supporting the proxy implementation address. The user-local reference comparison returned `bytecode_equal=True` with matching 17,861-byte hashes; Sourcify source identifies `isTrusted` as unused and checks caller/`from` rather than treating recipient blocked status as a universal gate. Independent reviewer reproduction of the router/quoter bytecode comparisons, verified source/route selection, complete transfer-rule proof, a funded account, minimum-output validation, or execution remain |
+| Router/quoter pinned runtime bytecode | USER-LOCAL / PARTIAL | At block `142317194`, the user-local `cast code` comparison returned matching pinned/reference lengths and SHA-256 values with `bytecode_equal=True`: SwapRouter `12,154` bytes and QuoterV2 `8,331` bytes. Full hashes are recorded in `v01-source-review.md`. Sourcify classifies both records as `match`, not `exact_match`; independent reproduction, verified source/route selection, and execution remain. |
 | NVDAB purchase | NOT RUN / NO-GO | Candidate token, market parameters, and factory/getPool-matched NVDAB/USDT pool observed; quote, fork, and transfer checks remain |
 | Alternative tokenized stock purchase | NOT RUN / NO-GO | No owner-approved substitute or verified listing |
 | Other liquid RWA purchase | NOT RUN / NO-GO | No verified asset/liquidity market supplied |
 | Positive fork BUY and SELL | NOT RUN | A pinned fork and code-presence reads are reported; separately approved funding, verified historical implementations/routes, and execution cases remain |
 | Wrong token rejection | NOT RUN | Requires a verified route and fork test |
 | Insufficient liquidity / min-output | NOT RUN | Pool liquidity snapshots are not quote-size or minimum-output evidence |
-| Transfer restrictions and blocking roles | PARTIAL / NOT RUN | User-local pinned `isBlocked=false` reads for the first local Anvil account, candidate SwapRouter, and fee-`500` pool; `owner()` also returned `0x4DFF9b5b0143E642a3F63a5bcf2d1C328e600bf8`. A user-local raw EIP-1967 read at the same block returned the current XAUt implementation address, and the user-local bytecode comparison matched Sourcify's `exact_match` reference. Verified source makes `isTrusted` unused and checks caller/`from` (with an owner exception) plus `to != address(this)`; it does not make recipient blocked status a universal gate. Intended-account status, route-specific caller/`from` analysis, independent reproduction, issuer/owner authorization, and execution remain unverified |
+| Transfer restrictions and blocking roles | PARTIAL / NOT RUN | User-local pinned `isBlocked=false` reads for the first local Anvil account, candidate SwapRouter, both candidate pools, and SmartRouter; `owner()` also returned `0x4DFF9b5b0143E642a3F63a5bcf2d1C328e600bf8`. A user-local raw EIP-1967 read at the same block returned the current XAUt implementation address, and the user-local bytecode comparison matched Sourcify's `exact_match` reference. Verified source makes `isTrusted` unused and checks caller/`from` (with an owner exception) plus `to != address(this)`; it does not make recipient blocked status a universal gate. Intended-account status, route-specific caller/`from` analysis, independent reproduction, issuer/owner authorization, and execution remain unverified |
 | Pool/market bytecode and decimals | PARTIAL | The user's pinned-block batch returned NVDAB/XAUt/USDT symbols and decimals `18`/`6`/`18`, plus market parameters and accounting; earlier pool pair/fee/liquidity/factory/`slot0` observations remain user-local. The XAUt proxy implementation-slot read matched the current implementation address; pinned runtime-bytecode metrics and a Sourcify `exact_match` reference are recorded in the source review, and the user-local comparison returned `bytecode_equal=True`. Independent reviewer reproduction, other implementation identities, and quote checks remain |
 | Oracle price availability and scaling | PARTIAL | At block `142317194`, both pinned Moolah `getPrice` values exactly match the documented formula with user-reported token decimals and peek values; the new local batch also returned feed rounds, but independent reproduction and routing/freshness review remain |
 | Oracle routing and feed freshness | PARTIAL / NOT RUN | User-local pinned rounds: Atlas NVDAB age `1828`s, APRO NVDAB age `2261`s with answer difference `0.09207655` USD; Atlas USDT age `77578`s and answer difference `0.00005996` USD versus Chainlink USDT age `311`s; XAU age `400`s and raw answer matches the XAUt peek. Ages are numerically within the reported tolerances, but routing/fallback semantics, price differences, complete closed-state evaluation, and independent reproduction remain |
@@ -89,21 +90,24 @@ output was subsequently saved to and successfully read from the user-local
 `/tmp/v01-item2-output.txt`; this makes the labeled output available for review but does
 not independently reproduce the RPC calls. The user subsequently supplied the approved
 100 USDT to XAUt single-pool QuoterV2 results recorded above. Later user-local pinned
-calls also reported matching router/quoter configuration and three XAUt
+calls also reported matching router/quoter configuration and five XAUt
 `isBlocked=false` results for the first local Anvil account, candidate SwapRouter, both
 candidate pools, and SmartRouter. A subsequent user-local raw EIP-1967 storage read at the same block
 returned the current XAUt implementation address, supporting the proxy implementation
 address. The user also supplied the pinned implementation's 17,861-byte runtime-code
 length and SHA-256; the user-local comparison against Sourcify's `exact_match` reference
-returned `bytecode_equal=True`. Sourcify source identifies `isTrusted` as unused and
-checks caller/`from` (with an owner exception) plus `to != address(this)`, so recipient
-blocked status is not a universal gate. No independent reviewer reproduction, token
-funding, historical router/quoter verification, complete transfer-rule review, or
-execution test occurred. This does not establish general archive availability or
-execution.
+returned `bytecode_equal=True`. The subsequent user-local pinned comparison reported
+SwapRouter `12154` bytes and QuoterV2 `8331` bytes, with matching reference lengths and
+SHA-256 values and `bytecode_equal=True` for both. Sourcify source identifies `isTrusted`
+as unused and checks caller/`from` (with an owner exception) plus `to != address(this)`,
+so recipient blocked status is not a universal gate. No independent reviewer reproduction,
+token funding, verified selected route, complete transfer-rule review, or execution test
+occurred. The router/quoter comparisons remain user-local and do not independently verify
+source compilation or route selection. This does not establish general archive availability
+or execution.
 
 The following remain **NOT RUN**: independent reviewer reproduction in a separate
-environment, execution-level pinned-fork tests, selected-router and executable-liquidity checks, complete transfer-restriction checks, independent reviewer reproduction of XAUt bytecode/source and historical router/quoter implementation checks,
+environment, execution-level pinned-fork tests, selected-router and executable-liquidity checks, complete transfer-restriction checks, independent reviewer reproduction of the XAUt and router/quoter bytecode/source comparisons, and verified source/route selection,
 evaluation of the Atlas/APRO and Atlas/Chainlink price/timing differences and routing
 fallback behavior, complete StockOracleSwitch/access-control evaluation, a separately
 controlled funded test account or fork state and execution checks, independent routing
@@ -135,18 +139,20 @@ requires the missing assets/funding and the other gates below.
 3. The scenario is now approved as `100 USDT input -> XAUt output` on the local fork,
    and user-local single-pool quotes, factory/pool identities, router/quoter configuration,
    five partial XAUt blocked-list reads, the XAUt proxy implementation-slot read, pinned
-   runtime-bytecode metrics, and a user-local `bytecode_equal=True` Sourcify comparison
-   have been supplied. The remaining requirements are independent reproduction of the
-   PancakeSwap factory/pool addresses and `slot0` state, independent reviewer reproduction
-   of the XAUt bytecode/source, plus historical verification of router/quoter addresses
-   and the selected path, executable quote-size liquidity, fees, minimum-output rules,
-   and route-specific caller/`from` transfer restrictions for that exact trade.
+   runtime-bytecode metrics, and user-local `bytecode_equal=True` Sourcify comparisons
+   for XAUt, SwapRouter, and QuoterV2 have been supplied. The remaining requirements are
+   independent reproduction of the PancakeSwap factory/pool addresses and `slot0` state,
+   independent reviewer reproduction of the XAUt and router/quoter bytecode/source
+   comparisons, verified source/route selection, executable quote-size liquidity, fees,
+   minimum-output rules, and route-specific caller/`from` transfer restrictions for that
+   exact trade.
 4. Independent reviewer reproduction of the new pinned token/feed/market/control/provider/
    minimum-loan outputs, plus evaluation of the Atlas/APRO and Atlas/Chainlink differences
    and routing/fallback semantics; independent reproduction of the intended-account controls
    and balances/allowances, a separately controlled funded test account or fork state for
-   execution, explicit StockOracleSwitch closed-state cases, historical router/quoter and
-   other implementation identities, caps, maturity, and term-end behavior.
+   execution, explicit StockOracleSwitch closed-state cases, independent review of the
+   router/quoter bytecode/source comparisons and other implementation identities, caps,
+   maturity, and term-end behavior.
 5. An owner-approved substitute if NVDAB cannot be verified.
 6. Independent review and Mahesh's acceptance before any later integration or funded
    operation.

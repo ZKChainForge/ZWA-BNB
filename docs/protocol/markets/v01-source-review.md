@@ -10,7 +10,7 @@ process. No transaction, signature, broadcast, deployment, or funded operation w
 |---|---|---|
 | NVDAB (NVIDIA bStock) | PancakeSwap's announcement says bStocks launched on PancakeSwap on BNB Chain and names NVDAB among the launch stocks. Binance's Proof of Collateral page lists NVDAB with 100% backing and a truncated contract address. | It does not pin a current PancakeSwap pool, quote liquidity, verify current transfer rules, or prove Lista collateral support. |
 | NVDAB contract candidate | BscScan shows `0x02Fca66C1D1aFB4E2A7884261eB00F63598a7436`, with a proxy and the name NVIDIA Corp (NVDAB). Its prefix/suffix agrees with Binance's truncated listing. BscScan labels the token BEP-8056, while PancakeSwap's announcement describes bStocks as BEP-20. | The full address still needs owner approval and independent reproduction of the user-reported chain observation. The token-standard discrepancy must be resolved; decimals are user-reported as 18 and still require independent reproduction. |
-| XAUt (Tether Gold) candidate substitute | Tether's FAQ says XAUt is available as BEP-20 on BNB Chain and supports six decimal places. BscScan shows candidate contract `0x21cAef8A43163Eea865baeE23b9C2E327696A3bf` with six decimals. Lista's official BSC core page lists a `MoolahVault (XAUt)` at `0x4109415de2271097fb5fa16af8a753aab8c46d6f`. | XAUt is a documented candidate substitute, not an owner-approved asset. User-reported factory/getPool observations support pool identity, and five pinned `isBlocked` reads are partial transfer-control evidence only. Quote-size liquidity, complete transfer restrictions, independent market-parameter reproduction, independent implementation-code verification, historical router/route identity, and fork operations remain unverified. |
+| XAUt (Tether Gold) candidate substitute | Tether's FAQ says XAUt is available as BEP-20 on BNB Chain and supports six decimal places. BscScan shows candidate contract `0x21cAef8A43163Eea865baeE23b9C2E327696A3bf` with six decimals. Lista's official BSC core page lists a `MoolahVault (XAUt)` at `0x4109415de2271097fb5fa16af8a753aab8c46d6f`. | XAUt is a documented candidate substitute, not an owner-approved asset. User-reported factory/getPool observations support pool identity, and five pinned `isBlocked` reads are partial transfer-control evidence only. Quote-size liquidity, complete transfer restrictions, independent market-parameter reproduction, independent reviewer reproduction of the bytecode comparisons, verified source/route selection, and fork operations remain unverified. |
 | Lista Lending | Lista's official developer documentation describes Moolah on BNB Smart Chain and provides BSC core contract addresses, including Moolah `0x8F73b65B4caAf64FBA2aF91cC5D4a2A1318E5D8C`. | The documentation does not prove that NVDAB or XAUt is currently an enabled collateral in a particular market, nor does it provide current liquidity, oracle health, caps, or maturity behavior. |
 
 ## Source URLs
@@ -127,8 +127,9 @@ entries. These are documentation leads only: the page does not prove non-empty c
 the correct router interface, the selected route, or historical deployed/source identity
 at block `142317194`. Later user-local pinned reads reported non-empty code,
 factory/getPool matches, and matching QuoterV2/SwapRouter `factory`, `WETH9`, and
-`deployer` values, as recorded below. Independent reproduction and historical
-implementation/source verification remain. Source:
+`deployer` values, as recorded below. The user-local pinned bytecode comparisons are
+recorded below; independent reviewer reproduction and verified source/route selection
+remain. Source:
 https://developer.pancakeswap.finance/contracts/v3/addresses
 
 ### Latest user-local Anvil account/pool inventory
@@ -710,10 +711,11 @@ At block `142317194`, the user-local batch called `factory()`, `WETH9()`, and
 - `deployer = 0x41ff9AA7e16B8B1a8a8dc4f0eFacd93D02d071c9`
 
 These values are consistent with the candidate PancakeSwap V3 configuration, but they
-are user-reported reads, not independent reviewer reproduction. Current interface/source
-references are not proof of the historical implementation at the pinned block, the
-selected router path, executable liquidity, XAUt transferability, or execution. No
-funding, token approval, signature, broadcast, or execution is authorized by these reads.
+are user-reported reads, not independent reviewer reproduction. The pinned bytecode
+comparisons below support equality to the retrieved Sourcify references at that block,
+but do not independently prove source compilation, the selected router path, executable
+liquidity, XAUt transferability, or execution. No funding, token approval, signature,
+broadcast, or execution is authorized by these reads.
 
 ### User-reported XAUt blocked-list checks at block 142317194
 
@@ -786,7 +788,7 @@ Therefore, `isBlocked(recipient)` is not a universal transfer gate. The exact ca
 transfer. These source findings do not themselves prove any account's current status or
 that a funded transfer will succeed.
 
-### Router/quoter independent comparison references
+### Router/quoter pinned-bytecode comparison (user-reported)
 
 Sourcify reports `creationMatch=match` and `runtimeMatch=match` (not
 `exact_match`) for candidate SwapRouter `0x1b81D678ffb9C0263b24A97847620C99d213eB14`
@@ -794,26 +796,51 @@ and QuoterV2 `0xB048Bbc1Ee6b733FFfCFb9e9CeF7375518e25997`. Both records identify
 Solidity `0.7.6+commit.7338295f`, optimizer runs `1000000`, and
 `metadata.bytecodeHash=none`:
 
-- SwapRouter: https://sourcify.dev/server/v2/contract/56/0x1b81D678ffb9C0263b24A97847620C99d213eB14?fields=compilation
-- QuoterV2: https://sourcify.dev/server/v2/contract/56/0xB048Bbc1Ee6b733FFfCFb9e9CeF7375518e25997?fields=compilation
+- SwapRouter compilation: https://sourcify.dev/server/v2/contract/56/0x1b81D678ffb9C0263b24A97847620C99d213eB14?fields=compilation
+- SwapRouter runtime reference: https://sourcify.dev/server/v2/contract/56/0x1b81D678ffb9C0263b24A97847620C99d213eB14?fields=runtimeBytecode.onchainBytecode
+- QuoterV2 compilation: https://sourcify.dev/server/v2/contract/56/0xB048Bbc1Ee6b733FFfCFb9e9CeF7375518e25997?fields=compilation
+- QuoterV2 runtime reference: https://sourcify.dev/server/v2/contract/56/0xB048Bbc1Ee6b733FFfCFb9e9CeF7375518e25997?fields=runtimeBytecode.onchainBytecode
 
-These are independent comparison references only. Pinned runtime bytecode still must
-be fetched and compared before historical router/quoter identity can be considered
-supported; no router/quoter execution or route selection is established.
+At block `142317194`, the user ran `cast code` against the local fork endpoint with
+`--no-proxy`, saved the pinned runtime code for both candidates, and compared it with
+the fetched Sourcify runtime references. The pasted command display contains copy
+artifacts, but the labeled output values are coherent. Spaces are added to the hashes
+only for report readability; removing those spaces gives the reported values:
+
+```text
+SwapRouter_pinned_bytes=12154
+SwapRouter_reference_bytes=12154
+SwapRouter_pinned_sha256=4697892c 533f4b89 1875765d 28fc24cf ccf57983 4f41644c 139e7a49 86a08566
+SwapRouter_reference_sha256=4697892c 533f4b89 1875765d 28fc24cf ccf57983 4f41644c 139e7a49 86a08566
+SwapRouter_bytecode_equal=True
+QuoterV2_pinned_bytes=8331
+QuoterV2_reference_bytes=8331
+QuoterV2_pinned_sha256=06feb5ff f95f4287 6e3b8ddc 4011c551 18977088 810330d1 1e217b00 dfc16041
+QuoterV2_reference_sha256=06feb5ff f95f4287 6e3b8ddc 4011c551 18977088 810330d1 1e217b00 dfc16041
+QuoterV2_bytecode_equal=True
+```
+
+These results support exact byte equality between the pinned runtime code and the
+fetched Sourcify references at block `142317194`. They do not change Sourcify's
+`match` classifications to `exact_match`, independently reproduce source compilation,
+verify a selected router path, or prove execution. Independent reviewer reproduction,
+verified source/route selection, funding, and execution remain required. No funding,
+token approval, signature, broadcast, or execution was performed or authorized by this
+comparison.
 
 ## Decision
 
 The source review identifies NVDAB as a candidate stock asset and XAUt as a candidate
 tokenized-gold substitute. The user has supplied labeled local RPC output at block
 `142317194`, including token metadata, feed rounds, switch/oracle addresses, Moolah pause
-state, market parameter/accounting tuples, router/quoter configuration, and five XAUt
-`isBlocked=false` observations. These provide partial token, pool, market, oracle, and
-transfer-control evidence, but do **not** close V01. Independent reviewer reproduction,
-execution-level pinned-fork tests, evaluation of the Atlas/APRO and Atlas/Chainlink
-price and timing differences, selected-route and executable quote-size checks, complete
-transfer-rule verification, independent reviewer reproduction of implementation
-bytecode/source, historical router/quoter implementation verification, complete
-StockOracleSwitch/access-control evaluation, and execution/fork tests remain required.
-The observed same-block StockOracle/resilient-oracle agreement and exact pinned
+state, market parameter/accounting tuples, router/quoter configuration, pinned router/quoter
+bytecode comparisons, and five XAUt `isBlocked=false` observations. These provide partial
+token, pool, market, oracle, and transfer-control evidence, but do **not** close V01.
+Independent reviewer reproduction, execution-level pinned-fork tests, evaluation of the
+Atlas/APRO and Atlas/Chainlink price and timing differences, selected-route and executable
+quote-size checks, complete transfer-rule verification, independent reviewer reproduction
+of the XAUt and router/quoter bytecode/source comparisons, verified source/route selection,
+complete StockOracleSwitch/access-control evaluation, and execution/fork tests remain
+required. The observed same-block StockOracle/resilient-oracle agreement and exact pinned
 price-scaling check do not close those gates. Independent review and Mahesh's acceptance
 remain separate.

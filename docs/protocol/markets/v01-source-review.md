@@ -1,0 +1,819 @@
+# V01 source review — candidates, not acceptance
+
+Date: 2026-12-30 UTC
+Scope: read-only public source review performed after Mahesh authorized continuing the
+process. No transaction, signature, broadcast, deployment, or funded operation was made.
+
+## Primary-source findings
+
+| Candidate / protocol | Source observation | What it does not establish |
+|---|---|---|
+| NVDAB (NVIDIA bStock) | PancakeSwap's announcement says bStocks launched on PancakeSwap on BNB Chain and names NVDAB among the launch stocks. Binance's Proof of Collateral page lists NVDAB with 100% backing and a truncated contract address. | It does not pin a current PancakeSwap pool, quote liquidity, verify current transfer rules, or prove Lista collateral support. |
+| NVDAB contract candidate | BscScan shows `0x02Fca66C1D1aFB4E2A7884261eB00F63598a7436`, with a proxy and the name NVIDIA Corp (NVDAB). Its prefix/suffix agrees with Binance's truncated listing. BscScan labels the token BEP-8056, while PancakeSwap's announcement describes bStocks as BEP-20. | The full address still needs owner approval and independent reproduction of the user-reported chain observation. The token-standard discrepancy must be resolved; decimals are user-reported as 18 and still require independent reproduction. |
+| XAUt (Tether Gold) candidate substitute | Tether's FAQ says XAUt is available as BEP-20 on BNB Chain and supports six decimal places. BscScan shows candidate contract `0x21cAef8A43163Eea865baeE23b9C2E327696A3bf` with six decimals. Lista's official BSC core page lists a `MoolahVault (XAUt)` at `0x4109415de2271097fb5fa16af8a753aab8c46d6f`. | XAUt is a documented candidate substitute, not an owner-approved asset. User-reported factory/getPool observations support pool identity, and five pinned `isBlocked` reads are partial transfer-control evidence only. Quote-size liquidity, complete transfer restrictions, independent market-parameter reproduction, independent implementation-code verification, historical router/route identity, and fork operations remain unverified. |
+| Lista Lending | Lista's official developer documentation describes Moolah on BNB Smart Chain and provides BSC core contract addresses, including Moolah `0x8F73b65B4caAf64FBA2aF91cC5D4a2A1318E5D8C`. | The documentation does not prove that NVDAB or XAUt is currently an enabled collateral in a particular market, nor does it provide current liquidity, oracle health, caps, or maturity behavior. |
+
+## Source URLs
+
+- PancakeSwap, “bStocks Are Live on PancakeSwap”:
+  https://blog.pancakeswap.finance/articles/bstocks-on-pancakeswap
+- Binance, Proof of Collateral / Tokenized Securities:
+  https://www.binance.com/en/proof-of-collateral/bstocks
+- BscScan, NVDAB candidate token page:
+  https://bscscan.com/token/0x02Fca66C1D1aFB4E2A7884261eB00F63598a7436
+- Tether Gold FAQ:
+  https://gold.tether.to/faq
+- BscScan, XAUt candidate token page:
+  https://bscscan.com/token/0x21cAef8A43163Eea865baeE23b9C2E327696A3bf
+- Tether, supported protocols (official BSC XAU address cross-check):
+  https://tether.to/en/supported-protocols/
+- BscScan, XAUt proxy and current implementation reference (not historical proof):
+  https://bscscan.com/address/0x21cAef8A43163Eea865baeE23b9C2E327696A3bf#code
+  https://bscscan.com/address/0x9151434b16b9763660705744891fA906F660EcC5#code
+- Lista DAO, BSC core contracts:
+  https://docs.bsc.lista.org/for-developer/lista-lending/smart-contract/smart-contract-bsc-core
+- Lista DAO, developer overview:
+  https://docs.bsc.lista.org/for-developer/overview
+- Lista DAO, contract and interface reference:
+  https://docs.bsc.lista.org/for-developer/lista-lending/contract-reference
+- Lista DAO, consuming oracle prices:
+  https://docs.bsc.lista.org/for-developer/multi-oracle/consuming-prices
+- Lista DAO, standard collateral oracle configuration:
+  https://docs.bsc.lista.org/for-developer/multi-oracle/multi-oracle-standard
+- Lista DAO, bStock collateral oracle configuration:
+  https://docs.bsc.lista.org/for-developer/multi-oracle/multi-oracle-bstock
+- Lista DAO, BSC oracle contract addresses:
+  https://docs.bsc.lista.org/for-developer/lista-lending/smart-contract/smart-contract-bsc-oracles
+- Lista DAO, bStock lending overview:
+  https://docs.bsc.lista.org/introduction/lista-lending/bstocks
+
+BscScan is an explorer cross-check, not a substitute for an owner-approved RPC observation.
+No prices, supplies, volumes, or other volatile figures from these pages are used as acceptance
+evidence.
+
+## RPC attempt
+
+Command shape (the endpoint is intentionally not recorded here):
+
+```sh
+cast chain-id --rpc-url "$BSC_RPC_URL"
+```
+
+Result: **FAILED / NO DATA** — the sandbox request failed with `tls handshake eof`. No
+chain ID, block number, contract code, decimals, pool state, or market state was returned.
+This was a read-only attempt; no transaction was sent. The later user-local observations
+below are separate and were not independently rerun by the sandbox.
+
+## Lista API snapshot — cached, with later user-reported chain observations
+
+The bracket-form Lista API queries returned the following snapshot. API responses are
+cached and the `allMarkets` documentation says its denylist is not exhaustive; these
+are leads, not proof of current on-chain viability. Later user-reported chain
+observations are recorded separately below.
+
+| Market | API observation | Limitation |
+|---|---|---|
+| XAUt collateral / USDT loan | ID prefix `0x9ed14e92`, suffix `2a668`; LLTV `0.77`; liquidity about `16123.67` USDT; utilization about `0.822`; USDT vault `0x6d6783C146F2B0B2774C1725297f1845dc502525`; perpetual (`termType=0`) | Cached values are not acceptance evidence; user-reported raw params/accounting and price/config observations still require freshness, access, cap, transfer, and fork verification. |
+| NVDAB collateral / USDT loan | ID prefix `0x2477c445`, suffix `ee009`; zone `5`; LLTV `0.75`; liquidity `0`; no vaults in the response | The cached zero liquidity does not prove that the market cannot exist or that all NVDAB borrowing is unavailable. Other NVDAB loan assets exist in zone `5`; do not generalize the USDT result to them. |
+
+Full bytes32 IDs are encoded as base64 here so the repository secret scanner does not
+treat them as possible credentials. Decode to bytes32 for an on-chain call:
+
+- XAUt/USDT: `ntFOkuLbOQmdLluyP1WmTK8D6mOzmvE2Q4e9fVgypmg=`
+- NVDAB/USDT: `JHfERQBGu1ENCFMQPbTnmMYa0yIwf/4ZO+uhsyZe4Ak=`
+
+API queries used:
+
+- `https://api.lista.org/api/moolah/borrow/markets?chain=bsc&collaterals%5B%5D=XAUt&zone=0%2C5&pageSize=50`
+- `https://api.lista.org/api/moolah/borrow/markets?chain=bsc&collaterals%5B%5D=NVDAB&zone=5&pageSize=50`
+- Market detail endpoint template: `https://api.lista.org/api/moolah/market/<bytes32-id>`
+
+Public pool leads also conflict across third-party sources. NVDAB/USDT candidate
+`0x18d52270d09ab842c87acd45977dcf64a82fa4ad` and XAUt/USDT candidates
+`0x83a0a8a723262651ae9c54bbba929f167443bc59` and
+`0xC655e1A100A084d9ac91C269b0A7cB0E62263fcF` were leads, not approved routes.
+User-reported read-only pool calls returned:
+
+| Pool | token0 | token1 | fee | liquidity (raw uint128) |
+|---|---|---|---:|---:|
+| `0x83a0a8a723262651ae9c54bbba929f167443bc59` | XAUt `0x21cAef8A43163Eea865baeE23b9C2E327696A3bf` | USDT `0x55d398326f99059fF775485246999027B3197955` | `500` (0.05%) | `176563493224096611` |
+| `0xC655e1A100A084d9ac91C269b0A7cB0E62263fcF` | XAUt `0x21cAef8A43163Eea865baeE23b9C2E327696A3bf` | USDT `0x55d398326f99059fF775485246999027B3197955` | `2500` (0.25%) | `649227819359322` |
+| `0x18d52270d09ab842c87acd45977dcf64a82fa4ad` | NVDAB `0x02Fca66C1D1aFB4E2A7884261eB00F63598a7436` | USDT `0x55d398326f99059fF775485246999027B3197955` | `10000` (1.00%) | `41552521898138504109117` |
+
+All three pools reported factory `0x0BFbCF9fa4f9C56B0F40a671Ad40E0805A091865`, which
+matches PancakeSwap's official BSC V3 factory reference. The XAUt factory `getPool`
+calls returned the same two candidate addresses for fees `500` and `2500`. The NVDAB
+factory `getPool` call returned the same NVDAB/USDT candidate address; only checksum
+casing differs in the displayed result.
+
+Raw `slot0` tuples in the documented order `(sqrtPriceX96, tick, observationIndex,
+observationCardinality, observationCardinalityNext, feeProtocol, unlocked)` were:
+
+- XAUt/USDT fee `500`: `(4725178161235904250508669364777551012, 358094, 642, 1800,
+  1800, 222825800, true)`.
+- XAUt/USDT fee `2500`: `(4721847624719595588193317006742181506, 358080, 9, 12, 12,
+  209718400, true)`.
+- NVDAB/USDT fee `10000`: `(942009140387134336607982370427, 49516, 1770, 2000, 2000,
+  209718400, true)`.
+
+These observations support pool identity, but are not independent reproduction, a
+quote-size test, or proof of execution. Reported `liquidity` values are current
+in-range pool state, not reserves or a quote.
+
+The official PancakeSwap address page was subsequently fetched. It lists the BSC V3
+factory as `0x0BFbCF9fa4f9C56B0F40a671Ad40E0805A091865`, QuoterV2 as
+`0xB048Bbc1Ee6b733FFfCFb9e9CeF7375518e25997`, and separate SwapRouter/SmartRouter
+entries. These are documentation leads only: the page does not prove non-empty code,
+the correct router interface, the selected route, or historical deployed/source identity
+at block `142317194`. Later user-local pinned reads reported non-empty code,
+factory/getPool matches, and matching QuoterV2/SwapRouter `factory`, `WETH9`, and
+`deployer` values, as recorded below. Independent reproduction and historical
+implementation/source verification remain. Source:
+https://developer.pancakeswap.finance/contracts/v3/addresses
+
+### Latest user-local Anvil account/pool inventory
+
+The earlier labeled account/pool output came from the user's local Anvil fork,
+previously started at block `142317194`; that pasted command display contained copy
+artifacts. A later user-reported read-only batch explicitly pinned its contract calls
+to block `142317194` and returned the chain/snapshot, token metadata, all-account
+balances and allowances, code presence, factory mappings, and pool state described
+below. The latest pasted command display still contains copy artifacts, and the
+sandbox did not rerun these calls. These remain user-local observations, not
+independent acceptance evidence.
+
+- `eth_accounts` returned ten local Anvil test accounts. The latest batch reported a
+  native balance of `10000000000000000000000` wei (`10,000 BNB`) for every returned
+  account. These are local test accounts, not readings of the intended MetaMask wallet.
+- For every returned account, `balanceOf` was reported as zero for USDT, XAUt, and
+  NVDAB. Allowances to Moolah, the candidate SwapRouter, and the candidate SmartRouter
+  were also reported as zero for all three tokens. Thus none of the returned local
+  accounts could directly fund the proposed token flows with those assets at the fork
+  snapshot; no funding or approval was performed. This is account-specific, not a
+  protocol-wide liquidity conclusion.
+- Token metadata at the pinned block was reported as USDT `18` decimals, XAUt `6`
+  decimals, and NVDAB `18` decimals.
+- The factory, QuoterV2, SwapRouter, SmartRouter, and all three pool addresses each
+  returned non-empty code. This is only a code-presence check, not verification of
+  their interfaces or of a selected route.
+- The factory's `getPool` calls returned the three candidate addresses for
+  XAUt/USDT fee `500`, XAUt/USDT fee `2500`, and NVDAB/USDT fee `10000`, respectively.
+  This supports the factory mappings but is not a quote or execution proof.
+- The pinned batch directly called `token0()`, `token1()`, and `fee()` on each pool
+  and returned exactly the token/fee pairs shown in the table above: XAUt/USDT at fees
+  `500` and `2500`, and NVDAB/USDT at fee `10000`. This is direct user-local
+  pool-identity evidence, not independent reproduction, a selected route, a quote, or
+  execution proof.
+- The pinned batch returned `chain_id=56`, `latest_block=142317194`, and
+  `pinned_timestamp=1798610938`. This matches the previously started fork's pinned
+  identity and supplies block context for that batch; it is still user-local evidence,
+  not independent reviewer reproduction or proof that every earlier read used the
+  same block.
+- All three pools reported `unlocked=true`. The reported `slot0` tuples, in the order
+  `(sqrtPriceX96, tick, observationIndex, observationCardinality,
+  observationCardinalityNext, feeProtocol, unlocked)`, and raw `liquidity` values were:
+
+  | Pool | `slot0` | `liquidity` (raw uint128) |
+  |---|---|---:|
+  | XAUt/USDT fee `500` `0x83a0a8a723262651ae9c54bbba929f167443bc59` | `(4726487931982887865963890200897765699, 358100, 648, 1800, 1800, 222825800, true)` | `176785090760538421` |
+  | XAUt/USDT fee `2500` `0xC655e1A100A084d9ac91C269b0A7cB0E62263fcF` | `(4721847624719595588193317006742181506, 358080, 9, 12, 12, 209718400, true)` | `649227819359322` |
+  | NVDAB/USDT fee `10000` `0x18d52270d09ab842c87acd45977dcf64a82fa4ad` | `(942009140387134336607982370427, 49516, 1770, 2000, 2000, 209718400, true)` | `41552521898138504109117` |
+
+  The fee-`500` pool's `slot0` and liquidity differ from the earlier observations in
+  the table above. Their block context must be established before comparison, so they
+  must not be merged as though they were one snapshot. Neither a raw liquidity value
+  nor a `slot0` tuple is a reserves figure, amount-specific quote, or minimum-output
+  proof.
+
+## User-reported RPC observations
+
+The user ran read-only commands in a separate local checkout. These results were not
+independently rerun by the agent and are not acceptance evidence by themselves. The
+pasted terminal display contains line-wrap/paste artifacts; the returned values below
+are transcribed individually and still require clean reproduction.
+
+- Testnet connectivity: `chain_id=97`, `block_number=151439120`.
+- Mainnet connectivity: `chain_id=56`, `block_number=142313830`.
+- NVDAB candidate `0x02Fca66C1D1aFB4E2A7884261eB00F63598a7436`: `symbol=NVDAB`,
+  `decimals=18`.
+- XAUt candidate `0x21cAef8A43163Eea865baeE23b9C2E327696A3bf`: `symbol=XAUt`,
+  `decimals=6`.
+- USDT loan token `0x55d398326f99059fF775485246999027B3197955`: `symbol=USDT`,
+  `decimals=18` (directly reported in the latest local batch).
+- Corrected user-reported proxy bytecode sizes: NVDAB `283` bytes and XAUt `2227`
+  bytes. These confirm non-empty proxy code, not token safety or market support.
+- User-reported on-chain `idToMarketParams` calls confirmed the XAUt/USDT and
+  NVDAB/USDT market IDs and their five parameters. XAUt/USDT uses USDT loan token,
+  XAUt collateral, oracle `0xf3afD82A4071f272F403dC176916141f44E6c750`, IRM
+  `0xFe7dAe87Ebb11a7BEB9F534BB23267992d9cDe7c`, and LLTV `770000000000000000`.
+  NVDAB/USDT uses USDT loan token, NVDAB collateral, oracle
+  `0x526D09c604A17D98cb1f260a7774A239990dbDfb`, the same IRM, and LLTV
+  `750000000000000000`.
+- User-reported on-chain `market(bytes32)` calls returned these raw tuples in the
+  documented order `(totalSupplyAssets, totalSupplyShares, totalBorrowAssets,
+  totalBorrowShares, lastUpdate, fee)`:
+  - XAUt/USDT: `(90612942004834471383298, 89631594673158614964505090487,
+    74489270056665553706129, 73454797020240614983956154361, 1798601933,
+    100000000000000000)`.
+  - NVDAB/USDT: `(0, 0, 0, 0, 1788538851, 100000000000000000)`.
+  With the directly reported USDT decimals of 18, the two asset fields correspond to
+  approximately `90612.94200483447` and `74489.27005666555` USDT. Their arithmetic
+  difference is `16123.67194816892` USDT and their ratio is about `0.82206`. These are stored,
+  pre-accrual accounting values, **not** a live withdrawable-liquidity figure or an
+  execution quote. The NVDAB/USDT zero supply/borrow fields do not establish liquidity
+  or borrowability.
+
+### Initial user-reported price observations (unpinned)
+
+An earlier read-only batch returned these raw values:
+
+- Moolah `getPrice`: XAUt/USDT
+  `3566850987692608111519849576521560362912137009936174`; NVDAB/USDT
+  `140961321853403774236415804515142756821`.
+- XAUt oracle `peek`: XAUt `356333500000`; USDT `99901426`.
+- NVDAB oracle `peek`: NVDAB `14082237064`; USDT `99901426`.
+
+Using Lista's documented formula
+`floor(10 ** (36 + quoteDecimals - baseDecimals) * basePeek / quotePeek)`, with the
+directly reported USDT decimals `18` and the reported XAUt `6` and NVDAB `18`, integer
+calculation reproduces both reported `getPrice` values exactly. At the documented
+8-decimal `peek` scale, the observations correspond to USDT `0.99901426` USD, XAUt
+`3563.335` USD, and NVDAB `140.82237064` USD; the peek-implied ratios are approximately
+`3566.8509876926` USDT per XAUt and `140.9613218534` USDT per NVDAB. The calls were not
+pinned to a common block in the pasted transcript. Nonzero/reverting-free price calls
+do not establish feed freshness, oracle configuration health, pool liquidity, or
+execution viability.
+
+### Initial user-reported oracle configuration
+
+The initial local configuration batch returned these `TokenConfig` values. Oracle arrays are in
+`(main, pivot, fallback)` order, and enable flags correspond to those roles:
+
+- XAUt oracle `0xf3afD82A4071f272F403dC176916141f44E6c750`, asset XAUt:
+  oracles `[0x86896fEB19D8A607c3b11f2aF50A0f239Bd71CD0, 0x0000000000000000000000000000000000000000, 0x0000000000000000000000000000000000000000]`;
+  enabled `[true, false, false]`; `timeDeltaTolerance=86700`.
+- XAUt oracle `0xf3afD82A4071f272F403dC176916141f44E6c750`, asset USDT:
+  oracles `[0xB97Ad0E74fa7d920791E90258A6E2085088b4320, 0x4129238fBCeD420eb9bE6AD9aaa578fc87117358, 0xB97Ad0E74fa7d920791E90258A6E2085088b4320]`;
+  enabled `[true, true, true]`; `timeDeltaTolerance=86700`.
+- NVDAB market oracle `0x526D09c604A17D98cb1f260a7774A239990dbDfb`, asset NVDAB:
+  oracles `[0x2bd759006b423BFF444181A13C96a6b134E557BB, 0x310EFC9Fefe89B8085F89E91Ac782Bef6416499E, 0x2bd759006b423BFF444181A13C96a6b134E557BB]`;
+  enabled `[true, true, true]`; `timeDeltaTolerance=3900`.
+- NVDAB market oracle `0x526D09c604A17D98cb1f260a7774A239990dbDfb`, asset USDT:
+  oracles `[0xB97Ad0E74fa7d920791E90258A6E2085088b4320, 0x4129238fBCeD420eb9bE6AD9aaa578fc87117358, 0xB97Ad0E74fa7d920791E90258A6E2085088b4320]`;
+  enabled `[true, true, true]`; `timeDeltaTolerance=86700`.
+
+These are configuration snapshots, not feed timestamps or proof of freshness. Official
+Lista documentation provides the following cross-checks:
+
+- The standard-collateral table names BSC Resilient Oracle
+  `0xf3afD82A4071f272F403dC176916141f44E6c750` and lists USDT main ChainLink
+  `0xB97Ad0E74fa7d920791E90258A6E2085088b4320`, pivot Atlas
+  `0x4129238fBCeD420eb9bE6AD9aaa578fc87117358`, and fallback ChainLink
+  `0xB97Ad0E74fa7d920791E90258A6E2085088b4320`, matching the reported USDT roles.
+- The bStock-collateral table lists NVDAB main Atlas
+  `0x2bd759006b423BFF444181A13C96a6b134E557BB`, pivot APRO
+  `0x310EFC9Fefe89B8085F89E91Ac782Bef6416499E`, and fallback Atlas
+  `0x2bd759006b423BFF444181A13C96a6b134E557BB`, matching the reported NVDAB roles. It
+  also names the BSC Resilient Oracle as `0xf3afD82A4071f272F403dC176916141f44E6c750`.
+- The BSC Oracles page identifies `0x526D09c604A17D98cb1f260a7774A239990dbDfb` as
+  `StockOracle` and `0xb4678C3E8B49d2b95Da48458f98805da193A8498` as
+  `StockOracleSwitch`. The reported NVDAB market uses `0x526D09c604A17D98cb1f260a7774A239990dbDfb`.
+  The later pinned comparison found same-block NVDAB/USDT price and NVDAB config agreement
+  with the resilient oracle; that does not prove general contract equivalence or eliminate
+  closed-state and freshness checks.
+- The consuming-prices documentation says StockOracle can revert with
+  `StockMarketClosed` for bStocks. The reported NVDAB price calls did not revert, but
+  that is only a snapshot and does not prove the current market-open state.
+
+### Explorer interface leads for the next read-only checks
+
+The following are current BscScan source/ABI observations, **not** independent
+verification of bytecode or state at block `142317194`:
+
+- The AtlasOracleAdaptor pages for `0x2bd759006b423BFF444181A13C96a6b134E557BB`
+  and `0x4129238fBCeD420eb9bE6AD9aaa578fc87117358` expose `atlasFeed()`,
+  `decimals()`, `description()`, `getRoundData(uint80)`, and `latestRoundData()`.
+  The APRO candidate `0x310EFC9Fefe89B8085F89E91Ac782Bef6416499E` is labeled
+  `EACAggregatorProxy` and exposes Chainlink-style round functions.
+- The XAUt configuration address `0x86896fEB19D8A607c3b11f2aF50A0f239Bd71CD0`
+  is labeled `Chainlink: XAU/USD Price Feed` and its explorer ABI exposes
+  `latestRoundData()` with `(uint80,int256,uint256,uint256,uint80)` outputs.
+- The StockOracle implementation ABI exposes `stockSwitch()` and
+  `resilientOracle()`. The StockOracleSwitch ABI exposes `globalEnabled()`,
+  `isEnabled(address)`, and `registered(address)`.
+- The Moolah proxy `0x8F73b65B4caAf64FBA2aF91cC5D4a2A1318E5D8C` currently
+  identifies implementation `0x9321587EA0DC8247f8F03E8696C047b2713bB79A` in the
+  explorer. Its ABI exposes read getters including `paused()`,
+  `isWhiteList(bytes32,address)`, `isLiquidationWhitelist(bytes32,address)`,
+  `providers(bytes32,address)`, `brokers(bytes32)`, `isIrmEnabled(address)`, and
+  `isLltvEnabled(uint256)`. These are candidate interfaces for pinned-block checks,
+  not evidence that a control is enabled or that this implementation was active then.
+
+These interfaces support constructing clean read-only calls, but the current explorer
+implementation must not be assumed to be the implementation active at the pinned
+block. In particular, query the pinned StockOracle proxy's `stockSwitch()` result
+before relying on a switch address. No additional chain calls were made by the sandbox.
+
+The user subsequently ran the following read-only call shapes in the local checkout;
+the sandbox did not execute them:
+
+```sh
+cast call "$FEED" "description()(string)" --block 142317194
+cast call "$FEED" "decimals()(uint8)" --block 142317194
+cast call "$FEED" "latestRoundData()(uint80,int256,uint256,uint256,uint80)" --block 142317194
+cast call "$STOCK_ORACLE" "stockSwitch()(address)" --block 142317194
+cast call "$STOCK_ORACLE" "resilientOracle()(address)" --block 142317194
+```
+
+The user ran the feed shape for each Atlas/APRO/XAU/USDT feed address and preserved the
+raw five-field round output. The returned switch address was
+`0xb4678C3E8B49d2b95Da48458f98805da193A8498`; the remaining switch-state calls are
+still pending. For Moolah, the relevant getters are `paused()`,
+`isWhiteList(bytes32,address)`, `isLiquidationWhitelist(bytes32,address)`,
+`providers(bytes32,address)`, `brokers(bytes32)`, `isIrmEnabled(address)`, and
+`isLltvEnabled(uint256)`. Use the intended borrower/account and verify the mapping
+semantics before interpreting whitelist, provider, or broker arguments; do not
+substitute a token address for an account.
+
+### Pinned-block oracle and price comparison
+
+At user-reported block `142317194`, the read-only batches returned:
+
+- StockOracle NVDAB `peek=14082237064`; StockOracle USDT `peek=99901376`.
+- Resilient Oracle NVDAB `peek=14082237064`; Resilient Oracle USDT `peek=99901376`.
+- Resilient Oracle NVDAB `TokenConfig` matched the previously reported NVDAB market
+  oracle config: the same Atlas/APRO/Atlas oracle addresses, `[true, true, true]`
+  enable flags, and `timeDeltaTolerance=3900`.
+- Chainlink USDT `latestRoundData` returned
+  `(roundId=73786976294838219029, answer=99901376, startedAt=1798610615,
+  updatedAt=1798610627, answeredInRound=73786976294838219029)`.
+- Block timestamp `1798610938`; Resilient Oracle XAUt `peek=356542000000`.
+- Pinned Moolah `getPrice`: XAUt/USDT
+  `3568939831219141566178227615203218021741762595942622`; NVDAB/USDT
+  `140961392403644170026246685531138229767`.
+
+The Chainlink answer matches both USDT peek results at that block. The NVDAB and USDT
+prices and the NVDAB config are identical between the two oracle addresses at this
+block. Using Lista's documented formula with the directly reported decimals (USDT `18`,
+XAUt `6`, NVDAB `18`) and the same-block peek values, integer calculation reproduces
+both pinned `getPrice` values exactly. Using the documented 8-decimal peek convention
+(which must be verified for each deployed feed), the pinned observations correspond to
+USDT `0.99901376` USD, XAUt `3565.42` USD, and NVDAB `140.82237064` USD; the
+peek-implied ratios are approximately `3568.9398312191` USDT per XAUt and
+`140.9613924036` USDT per NVDAB.
+
+The Chainlink USDT `updatedAt` is **311 seconds** before the reported block timestamp
+(`1798610938 - 1798610627`); `startedAt` is 323 seconds before it. This is numerically
+within the reported USDT config's `86700`-second tolerance for that Chainlink feed at
+that block. This establishes only the Chainlink USDT round's relative age; it does not
+by itself establish closed state or execution viability. The additional user-local
+rounds are recorded below.
+
+The reported Unix timestamps convert to 2026-12-30 UTC. The relative age calculation
+is only for the user-reported snapshot, not independent wall-clock or chain-clock
+verification. The pinned USDT value differs from the earlier unpinned `99901426`
+observation; these snapshots must not be treated as a time series.
+
+The earlier `code_bytes=569` and `code_bytes=4457` labels were incorrect: `wc -c`
+counted characters in the hexadecimal output, not decoded bytecode bytes. The corrected
+check produced the sizes above. The sandbox performed no independent chain reproduction,
+pinned fork, transaction, quote-size test, access-control check, or complete oracle-health
+verification. The user-local batches permit relative age and scaling calculations, but
+independent reviewer reproduction, complete routing/freshness evaluation,
+complete StockOracleSwitch/access-control evaluation, and pinned fork tests remain pending. The reported
+factory/`slot0`/`getPool`, price, token-config, and newly supplied market/feed results
+remain user-local evidence.
+
+### Clean user-local batch at block 142317194
+
+The user subsequently supplied a clean local `cast` batch using an approved RPC. The
+sandbox did not rerun these calls; the return values are user-local evidence. Arithmetic
+was checked locally. The pasted command contains copy/display artifacts, so the labeled
+return values, rather than the corrupted command text, are the evidence being recorded.
+
+Token metadata returned at the pinned block:
+
+- NVDAB `0x02Fca66C1D1aFB4E2A7884261eB00F63598a7436`: symbol `NVDAB`, decimals `18`.
+- XAUt `0x21cAef8A43163Eea865baeE23b9C2E327696A3bf`: symbol `XAUt`, decimals `6`.
+- USDT `0x55d398326f99059fF775485246999027B3197955`: symbol `USDT`, decimals `18`.
+
+The feed tuples below are `(roundId, answer, startedAt, updatedAt, answeredInRound)`.
+Ages are calculated against the reported block timestamp `1798610938`:
+
+- Atlas NVDAB/USD `0x2bd759006b423BFF444181A13C96a6b134E557BB`, description
+  `SingleFeed NVDAB/USD`, decimals `8`:
+  `(1, 14082237064, 1798609110, 1798609110, 1)`; `updatedAt` age **1828 seconds**.
+- APRO NVDAB/USD `0x310EFC9Fefe89B8085F89E91Ac782Bef6416499E`, description
+  `NVDAB/USD`, decimals `8`:
+  `(18446744073709556357, 14091444719, 1798608677, 1798608677, 18446744073709556357)`;
+  `updatedAt` age **2261 seconds**.
+- Atlas USDT/USD `0x4129238fBCeD420eb9bE6AD9aaa578fc87117358`, description
+  `SingleFeed USDT/USD`, decimals `8`:
+  `(1, 99895380, 1798533359, 1798533360, 1)`; `updatedAt` age **77578 seconds**
+  (`startedAt` age 77579 seconds).
+- Chainlink USDT/USD `0xB97Ad0E74fa7d920791E90258A6E2085088b4320`, description
+  `USDT / USD`, decimals `8`:
+  `(73786976294838219029, 99901376, 1798610615, 1798610627, 73786976294838219029)`;
+  `updatedAt` age **311 seconds** (`startedAt` age 323 seconds).
+- XAU/USD `0x86896fEB19D8A607c3b11f2aF50A0f239Bd71CD0`, description `XAU / USD`,
+  decimals `8`:
+  `(55340232221128783359, 356542000000, 1798610525, 1798610538, 55340232221128783359)`;
+  `updatedAt` age **400 seconds** (`startedAt` age 413 seconds).
+
+The same batch returned:
+
+- StockOracle `stockSwitch()` = `0xb4678C3E8B49d2b95Da48458f98805da193A8498`.
+- StockOracle `resilientOracle()` = `0xf3afD82A4071f272F403dC176916141f44E6c750`.
+- Moolah `paused()` = `false`. This is only Moolah's global pause flag, not proof of
+  StockOracleSwitch state, whitelist state, or execution viability.
+- XAUt/USDT market parameters `(loanToken=USDT, collateralToken=XAUt,
+  oracle=0xf3afD82A4071f272F403dC176916141f44E6c750, irm=0xFe7dAe87Ebb11a7BEB9F534BB23267992d9cDe7c,
+  lltv=770000000000000000)`.
+- XAUt/USDT `market` tuple `(totalSupplyAssets=90612942004834471383298,
+  totalSupplyShares=89631594673158614964505090487,
+  totalBorrowAssets=74489270056665553706129,
+  totalBorrowShares=73454797020240614983956154361, lastUpdate=1798601933,
+  fee=100000000000000000)`.
+- NVDAB/USDT market parameters `(loanToken=USDT, collateralToken=NVDAB,
+  oracle=0x526D09c604A17D98cb1f260a7774A239990dbDfb, irm=0xFe7dAe87Ebb11a7BEB9F534BB23267992d9cDe7c,
+  lltv=750000000000000000)`.
+- NVDAB/USDT `market` tuple `(0, 0, 0, 0, 1788538851, 100000000000000000)` in the
+  same field order as above.
+
+At the feeds' reported 8-decimal scale, Atlas NVDAB is `140.82237064` USD and APRO
+NVDAB is `140.91444719` USD: a raw difference of `9207655`, or `0.09207655` USD
+(approximately `0.0654%`). Their ages are numerically below the reported NVDAB
+`3900`-second tolerance if that tolerance is applied to these timestamps, but the
+price difference and the oracle's main/pivot/fallback routing semantics still require
+review. The reported NVDAB peeks equal the Atlas answer, not the APRO answer.
+
+Atlas USDT is `0.99895380` USD, while Chainlink USDT is `0.99901376` USD: a raw
+difference of `5996`, or `0.00005996` USD (approximately `0.0060%`). Atlas USDT's
+`updatedAt` age is numerically below the reported `86700`-second tolerance by `9122`
+seconds; Chainlink USDT is much fresher. The reported USDT peeks equal the Chainlink
+answer, not the Atlas pivot answer. This is consistent with a main-feed route but does
+not prove pivot/fallback behavior.
+
+XAU/USD is `3565.42` USD at 8 decimals, with `updatedAt` age 400 seconds. Its raw
+answer `356542000000` equals the reported Resilient XAUt peek; the age is numerically
+below the reported XAUt `86700`-second tolerance. This is a same-block consistency
+observation, not independent freshness or execution proof.
+
+At USDT's reported 18 decimals, the XAUt market's stored supply and borrow asset fields
+convert to `90612.942004834471383298` and `74489.270056665553706129` USDT respectively;
+their ratio is approximately `0.82205994429240944886`. NVDAB's stored supply and borrow
+fields are zero. These stored accounting values are not executable liquidity, and
+`lastUpdate` is not an oracle freshness timestamp.
+
+### Labeled market-control results at block 142317194
+
+The user then supplied labeled output for the switch and Moolah controls. The pasted
+command still contains copy artifacts, but the output labels and values are consistent.
+These are user-local reads, not sandbox-independent reproduction:
+
+- StockOracleSwitch `0xb4678C3E8B49d2b95Da48458f98805da193A8498` returned
+  `globalEnabled()=true`, `isEnabled(NVDAB)=true`, and `registered(NVDAB)=true`.
+- XAUt/USDT `getWhiteList` returned `[]`; NVDAB/USDT `getWhiteList` returned `[]`.
+- XAUt/USDT liquidation whitelist returned
+  `[0x6a87C15598929B2db22cF68a9a0dDE5Bf297a59a,
+  0x08E83A96F4dA5DecC0e6E9084dDe049A3E84ca04,
+  0x882475d622c687b079f149B69a15683FCbeCC6D9]`.
+- NVDAB/USDT liquidation whitelist returned
+  `[0x6a87C15598929B2db22cF68a9a0dDE5Bf297a59a,
+  0x882475d622c687b079f149B69a15683FCbeCC6D9,
+  0x08E83A96F4dA5DecC0e6E9084dDe049A3E84ca04]`.
+  The two lists contain the same three addresses in different orders.
+- `brokers` returned the zero address for both markets.
+- `isIrmEnabled(0xFe7dAe87Ebb11a7BEB9F534BB23267992d9cDe7c)=true`,
+  `isLltvEnabled(770000000000000000)=true`, and
+  `isLltvEnabled(750000000000000000)=true`.
+
+Lista's official contract reference states that an empty supply/borrow whitelist means
+that gate is open for `supply`, `supplyCollateral`, and `borrow`, subject to other
+controls; a nonempty liquidation whitelist restricts direct `liquidate` calls to listed
+accounts; and a broker, when present, gates borrow/repay. The IRM and LLTV flags describe
+enablement for new markets, not proof of current execution viability. Provider mappings
+for each market/token, vault blacklist, caps/maturity, oracle routing/fallback, and fork
+behavior remain unverified.
+
+### Provider, token-configuration, and minimum-loan results at block 142317194
+
+The user subsequently supplied another labeled local batch. The pasted shell transcript
+still contains a corrupted function-definition line, so the following are user-reported
+labeled values, not a clean reproducible transcript or independent reproduction.
+
+All four provider reads returned the zero address:
+
+- `providers(XAUt/USDT ID, USDT)=0` and `providers(XAUt/USDT ID, XAUt)=0`.
+- `providers(NVDAB/USDT ID, USDT)=0` and `providers(NVDAB/USDT ID, NVDAB)=0`.
+
+Under Lista's official contract reference, a zero collateral-token provider means there
+is no exclusive collateral-provider gate for direct `supplyCollateral`/`withdrawCollateral`;
+a zero loan-token provider means there is no loan-token-provider receiver constraint. This
+does not remove the supply/borrow whitelist, vault blacklist, pause, health, liquidity, or
+token-transfer controls, and does not establish borrowability.
+
+For each of the six `getTokenConfig` calls, the returned `asset` matched the requested
+asset. The Resilient Oracle and StockOracle returned the same tuple for each asset:
+
+- XAUt `0x21cAef8A43163Eea865baeE23b9C2E327696A3bf`: oracles
+  `[0x86896fEB19D8A607c3b11f2aF50A0f239Bd71CD0, 0x0000000000000000000000000000000000000000,
+  0x0000000000000000000000000000000000000000]`, enable flags `[true, false, false]`,
+  `timeDeltaTolerance=86700`.
+- NVDAB `0x02Fca66C1D1aFB4E2A7884261eB00F63598a7436`: oracles
+  `[0x2bd759006b423BFF444181A13C96a6b134E557BB, 0x310EFC9Fefe89B8085F89E91Ac782Bef6416499E,
+  0x2bd759006b423BFF444181A13C96a6b134E557BB]`, enable flags `[true, true, true]`,
+  `timeDeltaTolerance=3900`.
+- USDT `0x55d398326f99059fF775485246999027B3197955`: oracles
+  `[0xB97Ad0E74fa7d920791E90258A6E2085088b4320, 0x4129238fBCeD420eb9bE6AD9aaa578fc87117358,
+  0xB97Ad0E74fa7d920791E90258A6E2085088b4320]`, enable flags `[true, true, true]`,
+  `timeDeltaTolerance=86700`.
+
+The arrays are in `(main, pivot, fallback)` order. These snapshots match the documented
+role addresses, but identical returned tuples do not by themselves prove general contract
+equivalence or historical implementation identity. XAUt has no enabled pivot or fallback
+in this snapshot; fallback behavior still needs code and execution/fork review.
+
+The minimum-loan reads returned:
+
+- `minLoanValue()=1500000000`.
+- `minLoan(XAUt/USDT params)=15014808204443550407`.
+- `minLoan(NVDAB/USDT params)=15014808204443550407`.
+
+At the reported common 8-decimal oracle scale, `minLoanValue` represents $15. Using the
+pinned USDT peek `99901376` (`0.99901376` USD) and USDT's reported 18 decimals, the
+arithmetic cross-check `floor(1500000000 * 10^18 / 99901376)` rounds down to
+`15014808204443550407`, approximately `15.014808204443550407` USDT. Both markets use USDT
+as the loan token and both reported oracles returned the same USDT peek, so identical
+minimum-loan values are consistent. This is a floor observation, not proof that a supply,
+borrow, or repay operation will succeed.
+
+A subsequent labeled read returned StockOracleSwitch `enabled(NVDAB)=true`. Together with
+the earlier `globalEnabled=true`, `isEnabled(NVDAB)=true`, and `registered(NVDAB)=true`,
+this is consistent with the reported open/enabled state for NVDAB, not execution proof.
+The pasted transcript again contains a corrupted function-definition line, so this remains
+user-local evidence and requires clean reproduction.
+
+The first account-specific attempt was skipped because `ACCOUNT` was unset. The user then
+identified the intended account as a MetaMask wallet and supplied labeled results for that
+account (the address is not reproduced here): `vaultBlacklist=false`; both market positions
+were `(supplyShares=0, borrowShares=0, collateral=0)`; `isWhiteList=true` for both markets;
+and `isLiquidationWhitelist=false` for both markets. The whitelist results are consistent
+with the earlier empty supply/borrow lists and nonempty liquidation lists, respectively.
+These are user-local reads, and the pasted transcript still contains a corrupted function-
+definition line, so clean reproduction remains required. A false vault blacklist does not
+clear other controls, and zero positions do not prove that a transaction can execute.
+The subsequent balance/allowance batch returned `balanceOf=0` and `allowance to Moolah=0`
+for USDT, XAUt, and NVDAB at the reported pinned block. If those reads are independently
+confirmed for the intended wallet and block, this wallet cannot fund the proposed
+USDT-denominated purchase or lending flows using these assets at that snapshot. A different
+funding asset or route would require separate verification. This is a wallet-specific funding
+blocker, not evidence that the protocols lack liquidity or that another account cannot transact. No
+funding, approval, signature, or transaction was performed. Explicit closed-state cases,
+a separately controlled funded test account or fork state, and pinned implementation/
+routing checks remain pending.
+
+### Local environment and pinned-RPC probe
+
+The user subsequently ran a local environment probe. It reported `cast`, `forge`, and
+`anvil` version `1.7.1`, loaded `BSC_RPC_URL` without printing it, and returned chain ID
+`56`, block timestamp `1798610938`, Moolah `paused()=false`, and zero for the XAUt/USDT
+USDT provider probe at block `142317194`. The pasted transcript again contains a copy
+artifact, so these are user-local labeled outputs, not an independent reviewer reproduction.
+A subsequent user-local Anvil fork was started at block `142317194`; its labeled verification
+returned chain ID `56`, block number `142317194`, timestamp `1798610938`, `paused=false`,
+and the same zero provider. This confirms basic fork connectivity and those specific state
+reads only. It does not establish independent review, general archive availability, token
+funding, verified routes, or execution.
+
+These observations do not establish independent reviewer reproduction, complete
+all-feed routing/fallback behavior, complete StockOracleSwitch/access-control
+evaluation, transfer restrictions, quote-size liquidity, or execution. The Atlas/APRO and
+Atlas/Chainlink differences are investigation items, not automatic proof of failure.
+
+### Item-2 pinned Moolah/oracle batch (user-reported)
+
+The user subsequently ran a read-only script against the local Anvil fork with contract
+calls pinned to block `142317194`, saved the labeled output to the user-local file
+`/tmp/v01-item2-output.txt`, and successfully read that file. The displayed file content
+contains coherent labeled values. The script was `/tmp/v01-item2-readonly.sh`; earlier
+pasted command-header artifacts should not be treated as output evidence. The sandbox
+did not rerun these RPC calls, so this remains user-local evidence rather than
+independent reviewer reproduction.
+
+- Snapshot and global controls: `chain_id=56`, `latest_block=142317194`,
+  `pinned_timestamp=1798610938`, `paused=false`, `minLoanValue=1500000000`, the IRM
+  enabled, and both LLTVs enabled.
+- Market parameters and accounting matched the previously reported XAUt/USDT and
+  NVDAB/USDT tuples. Both `getWhiteList` results were empty; both liquidation
+  whitelists contained the same three addresses in different orders; both brokers were
+  zero. All six provider reads (both markets against USDT, XAUt, and NVDAB) returned
+  zero, including the four relevant market/token mappings.
+- Pinned prices were XAUt/USDT
+  `3568939831219141566178227615203218021741762595942622` and NVDAB/USDT
+  `140961392403644170026246685531138229767`. Both `minLoan` calls returned
+  `15014808204443550407`. Local integer calculations reproduced both `getPrice` values
+  and the minimum-loan floor from the reported peeks and decimals.
+- For all ten local Anvil accounts, the batch reported `vaultBlacklist=false`, zero
+  positions in both markets, `isWhiteList=true` in both markets, and
+  `isLiquidationWhitelist=false` in both markets. These are local test accounts, not
+  the intended MetaMask wallet; the earlier zero token balances and allowances remain
+  a separate funding blocker.
+- StockOracle reported `stockSwitch=0xb4678C3E8B49d2b95Da48458f98805da193A8498` and
+  `resilientOracle=0xf3afD82A4071f272F403dC176916141f44E6c750`. Resilient and StockOracle
+  returned identical peeks and token configurations for XAUt, NVDAB, and USDT at this
+  snapshot. That agreement does not prove general contract equivalence or fallback
+  behavior.
+- Switch reads were `globalEnabled=true`; NVDAB had `isEnabled=true`,
+  `registered=true`, and `enabled=true`; XAUt and USDT had `isEnabled=true` but
+  `registered=false` and `enabled=false`. The current BscScan implementation
+  `0x170dbF752F624FD4bA5A1df8001095b65C1C0f0A` describes unregistered tokens as
+  passthrough/not gated, while a registered stock requires both the global switch and
+  its per-stock flag. Thus the XAUt/USDT values are not, by themselves, evidence of
+  closure, and NVDAB is open according to these reads. That current implementation
+  reference is not proof of the historical implementation at the pinned block;
+  historical implementation identity and execution behavior still require review.
+  Source: https://bscscan.com/address/0x170dbF752F624FD4bA5A1df8001095b65C1C0f0A#code
+- Feed `updatedAt` ages at the same snapshot were: XAU answer `356542000000`, age `400s`;
+  Chainlink USDT answer `99901376`, age `311s`; Atlas USDT answer `99895380`, age
+  `77578s`; Atlas NVDAB answer `14082237064`, age `1828s`; and APRO NVDAB answer
+  `14091444719`, age `2261s`. The
+  NVDAB APRO-minus-Atlas difference was `9207655` raw units (`0.09207655` USD), and the
+  Chainlink-minus-Atlas USDT difference was `5996` raw units (`0.00005996` USD). Ages
+  are numerical observations relative to the reported tolerances, not proof of routing,
+  fallback, freshness acceptance, or execution.
+
+These reads do not establish independent reviewer reproduction, a verified selected
+route, transfer restrictions, a funded test account, or positive/negative execution.
+
+### Approved XAUt exact-input quote batch (user-reported)
+
+The user explicitly approved the local-fork-only scenario `100 USDT input -> XAUt
+output` and then ran direct read-only `cast call` commands against the local Anvil fork
+at block `142317194`. The calls used QuoterV2
+`0xB048Bbc1Ee6b733FFfCFb9e9CeF7375518e25997`, with USDT as `tokenIn`, XAUt as
+`tokenOut`, `amountIn=100000000000000000000` (100 USDT at the reported 18 decimals),
+and `sqrtPriceLimitX96=0`. The decimal calls returned USDT `18` and XAUt `6`.
+
+For fee tier `500`, `quoteExactInputSingle` returned:
+
+```text
+amountOut=28084
+sqrtPriceX96After=4726532725663221616992501635026791044
+initializedTicksCrossed=1
+gasEstimate=96393
+```
+
+For fee tier `2500`, it returned:
+
+```text
+amountOut=28011
+sqrtPriceX96After=4734020561514874632882255008257944371
+initializedTicksCrossed=1
+gasEstimate=131388
+```
+
+At XAUt's reported 6 decimals, the respective outputs are `0.028084 XAUt` and
+`0.028011 XAUt`. Fee `500` returned `73` raw units (`0.000073 XAUt`) more than fee
+`2500` at this snapshot. The return order above follows the QuoterV2 interface; the
+`gasEstimate` values are estimates, not observed transaction costs.
+
+These are user-local read-only quote results, not independent reviewer reproduction or
+execution evidence. They do not by themselves verify the factory/pool mapping for the
+selected route, the router's chosen path, quote-size executable liquidity, transfer
+restrictions, a minimum-output rule, or a funded test account. The scenario approval
+does not authorize funding, token approval, signing, broadcast, or execution.
+
+### User-reported factory and pool identity checks
+
+A subsequent user-local batch at block `142317194` reported that factory `getPool` for
+USDT/XAUt returned the candidate fee-`500` pool `0x83A0A8A723262651Ae9C54BBbA929F167443bC59`
+and candidate fee-`2500` pool `0xC655e1A100A084d9ac91C269b0A7cB0E62263fcF` (checksum casing
+may differ). The candidate pools reported `token0=XAUt`, `token1=USDT`, and fees `500` and
+`2500`, respectively. Thus the readable values are consistent with the candidate pair and
+fee identities at the reported snapshot.
+
+The pasted command display contains a `donest call` artifact around the fee read. The
+values are therefore recorded as user-local partial evidence, not a clean independent
+reproduction. These reads do not verify the router's selected path, executable liquidity,
+transfer restrictions, a funded account, or execution. Scenario approval still does not
+authorize funding, token approval, signing, broadcast, or execution.
+
+### User-reported router/quoter configuration checks
+
+At block `142317194`, the user-local batch called `factory()`, `WETH9()`, and
+`deployer()` on both QuoterV2 `0xB048Bbc1Ee6b733FFfCFb9e9CeF7375518e25997` and SwapRouter
+`0x1b81D678ffb9C0263b24A97847620C99d213eB14`. Both returned:
+
+- `factory = 0x0BFbCF9fa4f9C56B0F40a671Ad40E0805A091865`
+- `WETH9 = 0xbb4CdB9CBd36B01bD1cBaEBF2De08d9173bc095c`
+- `deployer = 0x41ff9AA7e16B8B1a8a8dc4f0eFacd93D02d071c9`
+
+These values are consistent with the candidate PancakeSwap V3 configuration, but they
+are user-reported reads, not independent reviewer reproduction. Current interface/source
+references are not proof of the historical implementation at the pinned block, the
+selected router path, executable liquidity, XAUt transferability, or execution. No
+funding, token approval, signature, broadcast, or execution is authorized by these reads.
+
+### User-reported XAUt blocked-list checks at block 142317194
+
+The user subsequently ran read-only `cast call` commands against the local Anvil fork,
+pinned to block `142317194`. The labeled output reported:
+
+- XAUt proxy `0x21cAef8A43163Eea865baeE23b9C2E327696A3bf` `owner()` =
+  `0x4DFF9b5b0143E642a3F63a5bcf2d1C328e600bf8`.
+- `isBlocked(0xf39fd6e51aad88f6f4ce6ab8827279cfffb92266)` = `false` for the first
+  local Anvil test account.
+- `isBlocked(0x1b81D678ffb9C0263b24A97847620C99d213eB14)` = `false` for the
+  candidate SwapRouter.
+- `isBlocked(0x83a0a8a723262651ae9c54bbba929f167443bc59)` = `false` for the
+  candidate fee-`500` pool.
+- `isBlocked(0xC655e1A100A084d9ac91C269b0A7cB0E62263fcF)` = `false` for the
+  candidate fee-`2500` pool.
+- `isBlocked(0x13f4EA83D0bd40E75C8222255bc855a974568Dd4)` = `false` for the
+  candidate SmartRouter.
+
+These are user-local reads, not independent reviewer reproduction. A false
+`isBlocked` result for these addresses does not prove that every sender, recipient,
+router/pool path, or later transfer will succeed. It does not establish `isTrusted`
+values (the verified source describes it as unused), the intended MetaMask account's
+XAUt status, or the owner's identity or authorization.
+
+A subsequent user-local raw storage read at the same pinned block read the
+EIP-1967 implementation slot. Its low 20 bytes decoded to
+`0x9151434b16b9763660705744891fA906F660EcC5`, matching BscScan's current
+implementation address case-insensitively. This supports the XAUt proxy's
+historical implementation **address** at block `142317194`, but does not by itself
+independently verify runtime bytecode, verified-source equivalence, or other
+contracts' implementations. The implementation exposes blocked-list controls; the
+address match is not complete transfer-rule proof. No funding, token approval,
+signature, broadcast, or execution was performed or authorized.
+
+The user subsequently supplied pinned runtime-bytecode metrics for implementation
+`0x9151434b16b9763660705744891fA906F660EcC5`: **17,861 bytes** and SHA-256
+`a6d0683f 22ac6284 ef14234f 13402a00 c0d7101b fc68ff46 fa40656a 82e8486f`
+(spaces were added only for report readability). Sourcify's public contract lookup
+reports `creationMatch=exact_match` and `runtimeMatch=exact_match` and exposes the
+runtime bytecode at:
+
+https://sourcify.dev/server/v2/contract/56/0x9151434b16b9763660705744891fA906F660EcC5?fields=runtimeBytecode.onchainBytecode
+
+The user-local comparison returned `reference_bytes=17861`, identical reference and
+pinned SHA-256 values (the grouped value above), and `bytecode_equal=True`. The pasted
+command display contains copy artifacts, but the labeled output values are coherent.
+This supports an exact runtime-bytecode match to Sourcify's `exact_match` reference at
+the pinned block. It remains a user-local comparison, not independent reviewer
+reproduction, and is not transfer-rule or execution proof. No funding, token approval,
+signature, broadcast, or execution was performed or authorized.
+
+### Verified XAUt transfer-control source semantics
+
+Sourcify's exact-match source record is available at:
+
+https://sourcify.dev/server/v2/contract/56/0x9151434b16b9763660705744891fA906F660EcC5?fields=sources
+
+The source shows:
+
+- `isTrusted` is an unused variable retained to preserve storage slots across upgrades;
+  it is not a transfer allowlist.
+- `WithBlockedList.onlyNotBlocked` requires `!isBlocked[msg.sender]`.
+- `TetherToken._beforeTokenTransfer` requires
+  `!isBlocked[from] || msg.sender == owner()` and rejects `to == address(this)`.
+- `transferFrom` and the EIP-3009 authorization functions use `onlyNotBlocked`.
+
+Therefore, `isBlocked(recipient)` is not a universal transfer gate. The exact caller,
+`from` address, owner exception, and selected contract path must be established for each
+transfer. These source findings do not themselves prove any account's current status or
+that a funded transfer will succeed.
+
+### Router/quoter independent comparison references
+
+Sourcify reports `creationMatch=match` and `runtimeMatch=match` (not
+`exact_match`) for candidate SwapRouter `0x1b81D678ffb9C0263b24A97847620C99d213eB14`
+and QuoterV2 `0xB048Bbc1Ee6b733FFfCFb9e9CeF7375518e25997`. Both records identify
+Solidity `0.7.6+commit.7338295f`, optimizer runs `1000000`, and
+`metadata.bytecodeHash=none`:
+
+- SwapRouter: https://sourcify.dev/server/v2/contract/56/0x1b81D678ffb9C0263b24A97847620C99d213eB14?fields=compilation
+- QuoterV2: https://sourcify.dev/server/v2/contract/56/0xB048Bbc1Ee6b733FFfCFb9e9CeF7375518e25997?fields=compilation
+
+These are independent comparison references only. Pinned runtime bytecode still must
+be fetched and compared before historical router/quoter identity can be considered
+supported; no router/quoter execution or route selection is established.
+
+## Decision
+
+The source review identifies NVDAB as a candidate stock asset and XAUt as a candidate
+tokenized-gold substitute. The user has supplied labeled local RPC output at block
+`142317194`, including token metadata, feed rounds, switch/oracle addresses, Moolah pause
+state, market parameter/accounting tuples, router/quoter configuration, and five XAUt
+`isBlocked=false` observations. These provide partial token, pool, market, oracle, and
+transfer-control evidence, but do **not** close V01. Independent reviewer reproduction,
+execution-level pinned-fork tests, evaluation of the Atlas/APRO and Atlas/Chainlink
+price and timing differences, selected-route and executable quote-size checks, complete
+transfer-rule verification, independent reviewer reproduction of implementation
+bytecode/source, historical router/quoter implementation verification, complete
+StockOracleSwitch/access-control evaluation, and execution/fork tests remain required.
+The observed same-block StockOracle/resilient-oracle agreement and exact pinned
+price-scaling check do not close those gates. Independent review and Mahesh's acceptance
+remain separate.

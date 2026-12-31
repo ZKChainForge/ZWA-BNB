@@ -737,9 +737,10 @@ pinned to block `142317194`. The labeled output reported:
 
 These are user-local reads, not independent reviewer reproduction. A false
 `isBlocked` result for these addresses does not prove that every sender, recipient,
-router/pool path, or later transfer will succeed. It does not establish `isTrusted`
-values (the verified source describes it as unused), the intended MetaMask account's
-XAUt status, or the owner's identity or authorization.
+router/pool path, or later transfer will succeed. The earlier reads did not establish
+`isTrusted` values (the verified source describes it as unused). A later probe reported
+`isTrusted=false` for the first local Anvil account only. These results do not establish
+the intended MetaMask account's XAUt status or the owner's identity or authorization.
 
 A subsequent user-local raw storage read at the same pinned block read the
 EIP-1967 implementation slot. Its low 20 bytes decoded to
@@ -767,6 +768,23 @@ This supports an exact runtime-bytecode match to Sourcify's `exact_match` refere
 the pinned block. It remains a user-local comparison, not independent reviewer
 reproduction, and is not transfer-rule or execution proof. No funding, token approval,
 signature, broadcast, or execution was performed or authorized.
+
+### Later user-local read-only probe
+
+The user subsequently ran `scripts/v01-route-transfer-readonly.sh` against the local
+Anvil fork at block `142317194`. The labeled output returned `chain_id=56`,
+`latest_block=142317194`, `pinned_timestamp=1798610938`, `paused=false`, USDT/XAUt
+decimals `18`/`6`, matching QuoterV2/SwapRouter `factory`, `WETH9`, and `deployer`
+values, the expected candidate pool addresses, and raw quote amounts `28084` (fee
+`500`) and `28011` (fee `2500`). It repeated the five `isBlocked=false` observations
+and reported `isTrusted=false` for the first local Anvil account. `INTENDED_ACCOUNT`
+was not supplied, so intended-account checks remained skipped. The run ended with
+`read_only_failures=0`, `read_only_script_finished=true`, and
+`transaction_submitted=false`.
+
+This is a successful user-local read-only run, not independent reviewer reproduction,
+a verified selected route, or execution evidence. No funding, token approval,
+signature, broadcast, or execution was performed by the probe.
 
 ### Verified XAUt transfer-control source semantics
 

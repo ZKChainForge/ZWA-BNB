@@ -2,7 +2,9 @@
 
 Date: 2026-12-30 UTC
 Scope: read-only public source review performed after Mahesh authorized continuing the
-process. No transaction, signature, broadcast, deployment, or funded operation was made.
+process. The initial read-only review made no transaction, signature, broadcast,
+deployment, or funded operation. A later separately approved local-Anvil-only USDT
+funding transfer is recorded below and is not a mainnet or real-money transaction.
 
 ## Primary-source findings
 
@@ -697,8 +699,9 @@ fee identities at the reported snapshot.
 The pasted command display contains a `donest call` artifact around the fee read. The
 values are therefore recorded as user-local partial evidence, not a clean independent
 reproduction. These reads do not verify the router's selected path, executable liquidity,
-transfer restrictions, a funded account, or execution. Scenario approval still does not
-authorize funding, token approval, signing, broadcast, or execution.
+transfer restrictions, a funded account, or execution. At that stage, scenario approval
+did not authorize funding, token approval, signing, broadcast, or execution. A later
+separate local-fork funding approval and transaction are recorded below.
 
 ### User-reported router/quoter configuration checks
 
@@ -786,6 +789,38 @@ This is a successful user-local read-only run, not independent reviewer reproduc
 a verified selected route, or execution evidence. No funding, token approval,
 signature, broadcast, or execution was performed by the probe.
 
+### Local-fork USDT funding execution (user-reported)
+
+After the read-only probe, the user explicitly approved local-Anvil-only impersonation of
+USDT owner `0xF68a4b64162906efF0fF6aE34E2bB1Cd42FEf62d` to transfer exactly
+`100000000000000000000` raw USDT (100 USDT at 18 decimals) to the first Anvil account
+`0xf39fd6e51aad88f6f4ce6ab8827279cfffb92266`. The user reported this successful receipt:
+
+- `transactionHash=0x63b5d12f 73039843 8d12bf7d 7984c3dc b6f5747b f7c1f874 e424ec3b 99daddae`
+  (spaces were added only for report readability; removing them gives the hash)
+- `blockNumber=142317195`
+- `status=1 (success)`
+- `from=0xF68a4b64162906efF0fF6aE34E2bB1Cd42FEf62d`
+- `to=0x55d398326f99059fF775485246999027B3197955`
+- `gasUsed=51615`
+
+The Transfer log moved exactly `100000000000000000000` raw USDT. Post-transfer
+latest-block balances were:
+
+- Test account `0xf39fd6e51aad88f6f4ce6ab8827279cfffb92266`:
+  `100000000000000000000` raw USDT (`100 USDT`).
+- Owner `0xF68a4b64162906efF0fF6aE34E2bB1Cd42FEf62d`:
+  `1402009265918282428541` raw USDT (`1402.009265918282428541 USDT`).
+
+The owner balance decreased by exactly `100000000000000000000` raw units from the prior
+`1502009265918282428541`; the arithmetic check passed.
+
+This was a user-reported transaction on the local Anvil fork, not a mainnet transaction
+or real-money transfer. It is not independent reviewer reproduction or proof of a swap,
+lending route, transfer restrictions, or V01 acceptance. Post-funding state-dependent
+tests must use block `142317195` or a later agreed block, not the pre-funding block
+`142317194`.
+
 ### Verified XAUt transfer-control source semantics
 
 Sourcify's exact-match source record is available at:
@@ -842,9 +877,10 @@ These results support exact byte equality between the pinned runtime code and th
 fetched Sourcify references at block `142317194`. They do not change Sourcify's
 `match` classifications to `exact_match`, independently reproduce source compilation,
 verify a selected router path, or prove execution. Independent reviewer reproduction,
-verified source/route selection, funding, and execution remain required. No funding,
-token approval, signature, broadcast, or execution was performed or authorized by this
-comparison.
+verified source/route selection, token allowances, and execution remain required. The
+later local-fork USDT funding transaction is recorded separately and does not prove
+swap or lending execution. No funding, token approval, signature, broadcast, or execution
+was performed or authorized by this comparison.
 
 ## Decision
 

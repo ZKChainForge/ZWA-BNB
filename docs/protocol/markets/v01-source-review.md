@@ -3,8 +3,9 @@
 Date: 2026-12-30 UTC
 Scope: read-only public source review performed after Mahesh authorized continuing the
 process. The initial read-only review made no transaction, signature, broadcast,
-deployment, or funded operation. A later separately approved local-Anvil-only USDT
-funding transfer is recorded below and is not a mainnet or real-money transaction.
+deployment, or funded operation. Later separately approved local-Anvil-only USDT
+funding and SwapRouter approval transactions are recorded below and are not mainnet or
+real-money transactions.
 
 ## Primary-source findings
 
@@ -821,6 +822,28 @@ lending route, transfer restrictions, or V01 acceptance. Post-funding state-depe
 tests must use block `142317195` or a later agreed block, not the pre-funding block
 `142317194`.
 
+### Local-fork USDT approval execution (user-reported)
+
+After the funding transfer, the user selected SwapRouter `0x1b81D678ffb9C0263b24A97847620C99d213eB14`
+with fee `500` and approved an exact 100 USDT allowance; the amount was interpreted from the
+user's `100 usdty` input as `100000000000000000000` raw USDT. The user reported this successful
+receipt for the test account `0xf39fd6e51aad88f6f4ce6ab8827279cfffb92266`:
+
+- `transactionHash=0x5995a102 5bc097c5 b8e129ac a4a35b15 052f6852 9d3d3eff 5804dee0 17490ede`
+  (spaces were added only for report readability; removing them gives the hash)
+- `blockNumber=142317196`
+- `status=1 (success)`
+- `from=0xf39fd6e51aad88f6f4ce6ab8827279cfffb92266`
+- `to=0x55d398326f99059fF775485246999027B3197955`
+- `gasUsed=46206`
+
+The Approval log named SwapRouter as spender and the same `100000000000000000000` raw-USDT
+amount. The post-approval latest-block allowance was also `100000000000000000000`.
+
+This was a user-reported local-Anvil approval transaction, not a swap, not a mainnet
+transaction, and not independent reviewer reproduction. Post-approval state-dependent tests
+must use block `142317196` or a later agreed block.
+
 ### Verified XAUt transfer-control source semantics
 
 Sourcify's exact-match source record is available at:
@@ -877,7 +900,7 @@ These results support exact byte equality between the pinned runtime code and th
 fetched Sourcify references at block `142317194`. They do not change Sourcify's
 `match` classifications to `exact_match`, independently reproduce source compilation,
 verify a selected router path, or prove execution. Independent reviewer reproduction,
-verified source/route selection, token allowances, and execution remain required. The
+verified source/route selection, swap simulation, and execution remain required. The
 later local-fork USDT funding transaction is recorded separately and does not prove
 swap or lending execution. No funding, token approval, signature, broadcast, or execution
 was performed or authorized by this comparison.

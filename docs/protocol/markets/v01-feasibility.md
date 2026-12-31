@@ -122,12 +122,18 @@ read-only RPC review, but it blocks positive purchase/sale/lending execution unl
 user approves an owner-approved substitute or a verified local-fork-only test-funding
 method. The user subsequently selected Option B: prepare local-fork-only test work. The
 user then explicitly approved the scenario `100 USDT input -> XAUt output` on the local
-Anvil fork. This approves the scenario and read-only quote checks only; it is not approval
-to fund, approve, sign, broadcast, or execute. The funding route remains required and must
-be separately approved. A real-money route must not be inferred or used implicitly. The
-feasibility review can be finalized as
+Anvil fork. The user subsequently confirmed approval for the seven-step work plan,
+limited to a local Anvil fork. This later approval covers local-fork preparation and
+execution work only; it does not authorize real funds or live-network transactions and
+does not replace the independent reviewer reproduction and Mahesh's acceptance required
+by steps 1 and 7. The exact funding method must still be selected before any token
+funding or approval transaction. A real-money route must not be inferred or used
+implicitly. The feasibility review can be finalized as
 BLOCKED / NO-GO without claiming V01 acceptance; completing positive execution evidence
 requires the missing assets/funding and the other gates below.
+
+The reusable read-only probe `scripts/v01-route-transfer-readonly.sh` has been added; it
+has not been executed in the sandbox because Foundry and a running fork are unavailable.
 
 1. Independent reviewer reproduction and execution-level pinned-fork tests at block
    `142317194` (or a newly agreed pinned block). A user-local Anvil fork has been

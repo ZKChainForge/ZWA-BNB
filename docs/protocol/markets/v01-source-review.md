@@ -988,31 +988,46 @@ independently reproduce these comparisons or prove lending execution. No funding
 approval, signature, broadcast, or execution was performed or authorized by this
 comparison itself.
 
-### Read-only negative-test harness (prepared, not executed against Anvil)
+### Read-only negative-test harness (prepared; first user-local run stopped at preflight)
 
 `scripts/v01-route-negative-readonly.sh` was added for local-fork-only negative route
 checks. It uses only `cast call`, `cast chain-id`, and `cast block` reads and defaults
 to the local Anvil endpoint. It includes positive BUY/SELL controls and state
 prechecks at blocks `142317196`, `142317198`, and `142317199`, followed by expected
-reverts for:
+reverts for minimum-output, expired-deadline, wrong-token, and post-SELL insufficient
+balance cases.
 
-- BUY and SELL minimum output increased by one raw unit.
-- BUY and SELL deadlines set one second before the respective block timestamp.
-- BUY and SELL wrong-token routes, only after factory `getPool` prechecks return the
-  zero address for fee `500`.
-- SELL after the post-SELL state, when the test account has zero XAUt balance and
-  allowance.
+The first user-local run reported matching block timestamps, the expected
+USDT/XAUt balances and allowances, and positive controls of `28084` raw XAUt for BUY
+and `99896206814492678266` raw USDT for SELL. Its BUY minimum-output-plus-one call
+reverted with `Too little received`, and its BUY expired-deadline call reverted with
+`Transaction too old`. These are user-local read-only simulation results, not
+independent reviewer reproduction.
 
-NVDAB is used only as a negative-route input after the zero-pool precheck; this is not
-NVDAB asset approval. The harness counts only explicit revert responses as expected
-reverts; RPC and other non-revert errors are failures. It contains no transaction
-broadcast command.
+That run then stopped at the BUY wrong-token preflight. At block `142317196`, the
+factory `getPool(USDT, NVDAB, 500)` call returned
+`0xCC2bFfaeC373a6004bb6cCc8a62Cdd66061f7C6a`, rather than the zero address. The old
+harness incorrectly assumed that fee `500` necessarily had no pool. Consequently, the
+BUY wrong-token route call and all later SELL negative cases were not executed in that
+run, and no seven-revert summary was produced. The nonzero pool result contradicts the
+assumption; it does not by itself verify the pool, approve NVDAB, or prove a selected
+route.
 
-Sandbox validation completed `bash -n`, the missing-`cast` guard, and a temporary mock
-`cast` run with seven expected reverts, `failures=0`, and
-`transaction_submitted=false`. An injected RPC error was also classified as a failure.
-The harness has **not** been executed against the actual Anvil fork in the sandbox,
-and no independent reviewer reproduction has occurred. The user can run it locally with
+The harness now tries fee tiers `500`, `2500`, `3000`, `10000`, `100`, and `1`, and
+uses only a tier for which the same pinned-block factory precheck returns the zero
+address. The selected fee is printed and passed to the corresponding wrong-token route
+call. A nonzero result is reported and does not authorize skipping the precheck. The
+harness still requires positive controls to pass, counts only explicit revert responses
+as expected reverts, treats RPC and other errors as failures, and contains no transaction
+broadcast command. NVDAB remains only a negative-route input, not an approved asset.
+
+Sandbox validation completed `bash -n`, the missing-`cast` guard, and temporary mock
+runs. The revised mock reproduced a nonzero fee-`500` BUY pool, selected fee `2500`,
+and completed with seven expected reverts, `failures=0`, and
+`transaction_submitted=false`; an injected RPC error was classified as a failure. The
+revised harness has **not** been executed against the actual Anvil fork in the sandbox,
+and no independent reviewer reproduction has occurred. After updating the local
+checkout, the user can run it locally with
 `FORK_RPC=http://127.0.0.1:8545 bash scripts/v01-route-negative-readonly.sh` and provide
 the clean output for review. The harness does not authorize any transaction.
 

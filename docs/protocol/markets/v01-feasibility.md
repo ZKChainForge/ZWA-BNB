@@ -45,8 +45,9 @@ spaces gives the transaction hashes.
 | Alternative tokenized stock purchase | NOT RUN / NO-GO | No owner-approved substitute or verified listing |
 | Other liquid RWA purchase | NOT RUN / NO-GO | No verified asset/liquidity market supplied |
 | Positive fork BUY and SELL | USER-LOCAL / POSITIVE BUY + SELL EXECUTED / PARTIAL | Replay BUY transaction `0xd90da7b9 6edc94c2 73bee733 949b4956 c7e5aa68 f2748e49 b9609b91 cfdf802c` succeeded at block `142317197`; XAUt approval transaction `0xa8b8de86 4f3bfb58 dfcb4a5f 2276319f 103cc312 7f563b1b 1c94106f fce6c26a` succeeded at block `142317198`; SELL transaction `0xaf1fc4e1 0a244d14 c45510f9 b2ef0238 59857ea4 88e32cc4 e56fad99 742c3404` succeeded at block `142317199` (`status=1`, gas `137639`). Read-only simulations returned `28084` raw XAUt for BUY and `99896206814492678266` raw USDT for SELL. Post-SELL state was XAUt `0`, USDT `99896206814492678266`, and XAUt allowance `0`. Negative cases, independent reviewer reproduction, verified historical routes/transfer controls, and final acceptance remain |
-| Wrong token rejection | NOT RUN / HARNESS PREPARED | `scripts/v01-route-negative-readonly.sh` includes wrong-token cases with factory zero-pool prechecks; actual user-local execution and independent review remain |
-| Insufficient liquidity / min-output | NOT RUN / HARNESS PREPARED | The read-only harness includes BUY/SELL minimum-output-plus-one cases; actual execution and independent liquidity verification remain |
+| Wrong token rejection | PARTIAL / PREFLIGHT FAILED | The first user-local run stopped before either wrong-token route call: BUY factory `getPool(USDT,NVDAB,500)` at block `142317196` returned nonzero pool `0xCC2bFfaeC373a6004bb6cCc8a62Cdd66061f7C6a`. The revised read-only harness selects a zero-pool fee tier at the same block and uses that fee in the route call; it has not been rerun on Anvil and requires independent review |
+| Insufficient liquidity / min-output | USER-LOCAL / BUY PASS; SELL NOT RUN / PARTIAL | The BUY minimum-output-plus-one read-only call at block `142317196` reverted with `Too little received`. The run stopped before the SELL minimum-output case; quote-size liquidity and independent verification remain |
+| Expired deadline rejection | USER-LOCAL / BUY PASS; SELL NOT RUN / PARTIAL | The BUY call with deadline one second before block timestamp `1798613598` reverted with `Transaction too old`. The run stopped before the SELL deadline case |
 | Transfer restrictions and blocking roles | PARTIAL / NOT RUN | User-local pinned `isBlocked=false` reads for the first local Anvil account, candidate SwapRouter, both candidate pools, and SmartRouter; `owner()` also returned `0x4DFF9b5b0143E642a3F63a5bcf2d1C328e600bf8`. A user-local raw EIP-1967 read at the same block returned the current XAUt implementation address, and the user-local bytecode comparison matched Sourcify's `exact_match` reference. The later probe also reported `isTrusted=false` for the first local Anvil account. Verified source makes `isTrusted` unused and checks caller/`from` (with an owner exception) plus `to != address(this)`; it does not make recipient blocked status a universal gate. Intended-account status, route-specific caller/`from` analysis, independent reproduction, issuer/owner authorization, and complete route-specific execution proof remain unverified |
 | Pool/market bytecode and decimals | PARTIAL | The user's pinned-block batch returned NVDAB/XAUt/USDT symbols and decimals `18`/`6`/`18`, plus market parameters and accounting; earlier pool pair/fee/liquidity/factory/`slot0` observations remain user-local. The XAUt proxy implementation-slot read matched the current implementation address; pinned runtime-bytecode metrics and a Sourcify `exact_match` reference are recorded in the source review, and the user-local comparison returned `bytecode_equal=True`. Independent reviewer reproduction, other implementation identities, and quote checks remain |
 | Oracle price availability and scaling | PARTIAL | At block `142317194`, both pinned Moolah `getPrice` values exactly match the documented formula with user-reported token decimals and peek values; the new local batch also returned feed rounds, but independent reproduction and routing/freshness review remain |
@@ -120,9 +121,13 @@ selection. This does not establish general archive availability or independent e
 evidence.
 
 The read-only negative-test harness `scripts/v01-route-negative-readonly.sh` has been
-syntax-checked and mock-tested, but has not been executed against the actual Anvil
-fork in the sandbox. Its results are not chain evidence until the user runs it locally
-and the output is independently reviewed.
+syntax-checked and mock-tested. Its first user-local run passed the positive controls,
+BUY minimum-output, and BUY expired-deadline cases, then stopped at the wrong-token
+preflight because the fee-`500` pool check returned a nonzero address. The later SELL
+negative cases did not run in that invocation. The harness now selects a fee tier with
+an explicit zero-pool precheck instead of assuming fee `500`; the revised version has
+not been run against the actual Anvil fork in the sandbox. These user-local results
+are not independent reviewer reproduction and do not close V01.
 
 The following remain **NOT RUN or incomplete**: independent reviewer reproduction in a
 separate environment, independent execution-level pinned-fork reproduction, selected-router
@@ -151,9 +156,10 @@ Still pending:
    restrictions, including intended-account status.
 3. Negative local-fork cases (wrong token, insufficient liquidity/minimum output,
    expired deadline, and blocked caller/`from`) plus independent execution-level
-   reproduction. The read-only harness is prepared for wrong-token, minimum-output,
-   expired-deadline, and post-SELL insufficient-balance cases; actual user-local
-   execution and independent reproduction remain. A verified blocked caller/`from`
+   reproduction. The first user-local run passed BUY minimum-output and expired-deadline
+   cases, but stopped at the wrong-token preflight; the remaining SELL negative cases
+   did not run. The revised harness selects a verified zero-pool fee tier and must be
+   rerun on Anvil, followed by independent reproduction. A verified blocked caller/`from`
    address is still needed for blocked-account cases. Lending, borrowing, repayment,
    and real-money operations remain not run.
 4. NVDAB issuer/token-standard verification or an owner-approved substitute, and
@@ -161,8 +167,9 @@ Still pending:
 5. Oracle routing/freshness, StockOracleSwitch closed states, caps/maturity/term-end
    behavior, and Lista access/provider controls.
 6. Independent review and Mahesh's explicit acceptance.
-7. Repository reconciliation (the current checkout is at base `5238b41` with V01
-   files untracked) and revocation/rotation of exposed RPC credentials.
+7. Repository reconciliation and revocation/rotation of exposed RPC credentials.
+   The user's local checkout must be synced to the latest `arena/ff3ae0a1-zwa-bnb`
+   branch before rerunning the revised harness; credential rotation remains required.
 
 No further transaction is authorized by this tracker.
 

@@ -27,9 +27,13 @@ SELL_MIN_OUT=99896206814492678266
 POST_SELL_BLOCK=142317199
 SWAP_SIG='exactInputSingle((address,address,uint24,address,uint256,uint256,uint256,uint160))(uint256)'
 ZERO_ADDRESS='0x0000000000000000000000000000000000000000'
+# Try known tiers, but never assume that a tier has no pool. The selected fee is
+# printed and used in the corresponding read-only route call.
+NEGATIVE_FEE_TIERS=(500 2500 3000 10000 100 1)
 
 FAILURES=0
 EXPECTED_REVERTS=0
+SELECTED_NEGATIVE_FEE=''
 
 die() {
   printf 'PREFLIGHT_OR_CONTROL_FAIL: %s\n' "$*" >&2
@@ -84,15 +88,22 @@ expect_router_value() {
   printf 'ok %s output=%s\n' "$label" "$actual"
 }
 
-expect_no_pool() {
+select_no_pool() {
   local label="$1" token_in="$2" token_out="$3" block="$4"
-  local output status pool
-  output="$(cast call "$FACTORY" 'getPool(address,address,uint24)(address)' "$token_in" "$token_out" 500 --rpc-url "$FORK_RPC" --block "$block" 2>&1)"
-  status=$?
-  [[ $status -eq 0 ]] || die "$label pool precheck failed: $output"
-  pool="$(printf '%s\n' "$output" | first_word)"
-  [[ "$pool" == "$ZERO_ADDRESS" ]] || die "$label expected no fee-500 pool, got: $pool"
-  printf 'ok %s no_fee_500_pool=true\n' "$label"
+  local output status pool fee
+  for fee in "${NEGATIVE_FEE_TIERS[@]}"; do
+    output="$(cast call "$FACTORY" 'getPool(address,address,uint24)(address)' "$token_in" "$token_out" "$fee" --rpc-url "$FORK_RPC" --block "$block" 2>&1)"
+    status=$?
+    [[ $status -eq 0 ]] || die "$label pool precheck failed at fee $fee: $output"
+    pool="$(printf '%s\n' "$output" | first_word)"
+    if [[ "$pool" == "$ZERO_ADDRESS" || "$pool" =~ ^0x0+$ ]]; then
+      SELECTED_NEGATIVE_FEE="$fee"
+      printf 'ok %s no_pool=true fee=%s\n' "$label" "$fee"
+      return 0
+    fi
+    printf 'nonzero_pool=%s fee=%s pool=%s\n' "$label" "$fee" "$pool"
+  done
+  die "$label no zero-pool fee tier found"
 }
 
 expect_revert() {
@@ -129,14 +140,16 @@ expect_router_value 'SELL positive control' "$SELL_BLOCK" "($XAUT,$USDT,500,$TES
 expect_revert 'BUY minimum output plus one' "$BUY_BLOCK" "($USDT,$XAUT,500,$TEST,$BUY_DEADLINE,$BUY_AMOUNT,28085,0)"
 expect_revert 'BUY expired deadline' "$BUY_BLOCK" "($USDT,$XAUT,500,$TEST,$((BUY_TIMESTAMP - 1)),$BUY_AMOUNT,$BUY_MIN_OUT,0)"
 
-expect_no_pool 'BUY wrong-token route' "$USDT" "$NVDAB" "$BUY_BLOCK"
-expect_revert 'BUY wrong token' "$BUY_BLOCK" "($USDT,$NVDAB,500,$TEST,$BUY_DEADLINE,$BUY_AMOUNT,1,0)"
+select_no_pool 'BUY wrong-token route' "$USDT" "$NVDAB" "$BUY_BLOCK"
+BUY_NEGATIVE_FEE="$SELECTED_NEGATIVE_FEE"
+expect_revert 'BUY wrong token' "$BUY_BLOCK" "($USDT,$NVDAB,$BUY_NEGATIVE_FEE,$TEST,$BUY_DEADLINE,$BUY_AMOUNT,1,0)"
 
 expect_revert 'SELL minimum output plus one' "$SELL_BLOCK" "($XAUT,$USDT,500,$TEST,$SELL_DEADLINE,$SELL_AMOUNT,99896206814492678267,0)"
 expect_revert 'SELL expired deadline' "$SELL_BLOCK" "($XAUT,$USDT,500,$TEST,$((SELL_TIMESTAMP - 1)),$SELL_AMOUNT,$SELL_MIN_OUT,0)"
 
-expect_no_pool 'SELL wrong-token route' "$XAUT" "$NVDAB" "$SELL_BLOCK"
-expect_revert 'SELL wrong token' "$SELL_BLOCK" "($XAUT,$NVDAB,500,$TEST,$SELL_DEADLINE,$SELL_AMOUNT,1,0)"
+select_no_pool 'SELL wrong-token route' "$XAUT" "$NVDAB" "$SELL_BLOCK"
+SELL_NEGATIVE_FEE="$SELECTED_NEGATIVE_FEE"
+expect_revert 'SELL wrong token' "$SELL_BLOCK" "($XAUT,$NVDAB,$SELL_NEGATIVE_FEE,$TEST,$SELL_DEADLINE,$SELL_AMOUNT,1,0)"
 expect_revert 'SELL post-state insufficient XAUt' "$POST_SELL_BLOCK" "($XAUT,$USDT,500,$TEST,$SELL_DEADLINE,$SELL_AMOUNT,$SELL_MIN_OUT,0)"
 
 printf '\nexpected_reverts=%s\n' "$EXPECTED_REVERTS"

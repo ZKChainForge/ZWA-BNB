@@ -795,6 +795,33 @@ This is a successful user-local read-only run, not independent reviewer reproduc
 a verified selected route, or execution evidence. No funding, token approval,
 signature, broadcast, or execution was performed by the probe.
 
+### Subsequent read-only probe on the post-SELL fork
+
+The user subsequently reran `scripts/v01-route-transfer-readonly.sh` with
+`V01_BLOCK=142317194` against the existing local Anvil fork. This run reported
+`chain_id=56`, `latest_block=142317199`, and `pinned_timestamp=1798610938`. Thus the
+contract calls were pinned to block `142317194`, but the fork's latest block was the
+existing post-SELL block `142317199`; this was not a fresh separate-environment fork.
+
+The run returned USDT/XAUt decimals `18`/`6`, `paused=false`, matching QuoterV2 and
+SwapRouter `factory`, `WETH9`, and `deployer` values, the expected fee-`500` and
+fee-`2500` pool addresses, and the following previously recorded quote tuples:
+
+- fee `500`: `(28084,4726532725663221616992501635026791044,1,96393)`;
+- fee `2500`: `(28011,4734020561514874632882255008257944371,1,131388)`.
+
+It repeated the five `isBlocked=false` observations and reported `isTrusted=false` for
+the first local Anvil account. `INTENDED_ACCOUNT` was not supplied, so intended-account
+checks remained skipped. The probe saved router/quoter code to `/tmp` but supplied no
+new byte lengths or hashes, so this run makes no new bytecode-equality claim. It ended
+with `read_only_failures=0`, `read_only_script_finished=true`, and
+`transaction_submitted=false`.
+
+These are additional user-local read-only observations on the existing post-SELL fork,
+not independent reviewer reproduction in a separate environment. They do not close the
+independent-reproduction, verified-route, intended-account, complete-transfer-control,
+or execution gates.
+
 ### Local-fork USDT funding execution (user-reported)
 
 After the read-only probe, the user explicitly approved local-Anvil-only impersonation of

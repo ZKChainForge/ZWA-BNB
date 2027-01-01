@@ -844,6 +844,88 @@ This was a user-reported local-Anvil approval transaction, not a swap, not a mai
 transaction, and not independent reviewer reproduction. Post-approval state-dependent tests
 must use block `142317196` or a later agreed block.
 
+### Replayed local-fork execution evidence (user-local Anvil only)
+
+A later Anvil process was reset to the pinned fork at block `142317194`; the earlier
+in-memory funding and approval state was not restored. The snapshot `0x0` was created
+only from that fresh state and was not a post-approval recovery snapshot. The user then
+explicitly authorized a new local replay. The receipts below are therefore new replay
+receipts, distinct from the earlier original funding receipt `0x63b5d12f 73039843 8d12bf7d 7984c3dc b6f5747b f7c1f874 e424ec3b 99daddae`
+and approval receipt `0x5995a102 5bc097c5 b8e129ac a4a35b15 052f6852 9d3d3eff 5804dee0 17490ede`.
+
+Hash values in this section use spaces only for readability; removing the spaces gives
+the transaction hashes.
+
+Addresses used in this section:
+
+- USDT: `0x55d398326f99059fF775485246999027B3197955` (reported `18` decimals)
+- XAUt: `0x21cAef8A43163Eea865baeE23b9C2E327696A3bf` (reported `6` decimals)
+- SwapRouter: `0x1b81D678ffb9C0263b24A97847620C99d213eB14`
+- QuoterV2: `0xB048Bbc1Ee6b733FFfCFb9e9CeF7375518e25997`
+- Test account: `0xf39fd6e51aad88f6f4ce6ab8827279cfffb92266`
+- USDT owner: `0xF68a4b64162906efF0fF6aE34E2bB1Cd42FEf62d`
+
+The local endpoint reported chain ID `56`. The replay transactions were submitted only
+to that local Anvil endpoint using legacy type `0`; no real funds or live-chain endpoint
+was used. All results below are user-local evidence, not independent reviewer reproduction.
+
+1. **Replayed USDT funding.** Transaction
+   `0x561c7468 0e0de775 a5d729cd 7976cd75 efdc05fc bd410b33 6a516217 c14941bf`
+   succeeded at block `142317195` with gas used `51615`. The USDT owner transferred
+   exactly `100000000000000000000` raw USDT to the test account. Post-transfer balances
+   were test `100000000000000000000` and owner `1402009265918282428541`; the owner
+   decrease from `1502009265918282428541` matched the transferred amount exactly.
+2. **Replayed USDT approval.** Transaction
+   `0x9bf91a76 52892b99 8becb7fd 5af92381 e160a0e9 8d17b2a8 546a929e 6b4d820f`
+   succeeded at block `142317196` with gas used `46206`. The test account approved
+   SwapRouter for exactly `100000000000000000000` raw USDT. Post-approval USDT balance
+   and SwapRouter allowance were both `100000000000000000000`.
+3. **BUY quote and read-only simulation.** At block `142317196`, QuoterV2 was called
+   with `(USDT, XAUt, 100000000000000000000, 500, 0)`. The raw decoded return fields
+   were `(28084, 4726532725663221616992501635026791044, 1, 96393)`, so the output was
+   `28084` raw XAUt (`0.028084 XAUt`) and the reported gas estimate was `96393`.
+   The block timestamp was `1798613598`; the test deadline was `1798617198`
+   (timestamp plus `3600`). A clean read-only SwapRouter `exactInputSingle` call with
+   `(USDT, XAUt, 500, Test, 1798617198, 100000000000000000000, 28084, 0)` returned
+   `28084`.
+4. **BUY execution.** Transaction
+   `0xd90da7b9 6edc94c2 73bee733 949b4956 c7e5aa68 f2748e49 b9609b91 cfdf802c`
+   succeeded at block `142317197` with gas used `133440`. It used
+   `(USDT, XAUt, 500, Test, 1798617198, 100000000000000000000, 28084, 0)`.
+   Post-execution balances at block `142317197` were XAUt `28084` and USDT `0` for the
+   test account. Receipt logs included the fee-`500` pool
+   `0x83A0A8A723262651Ae9C54BBbA929F167443bC59`; this is user-local route evidence,
+   not independent historical-route verification.
+5. **XAUt approval for the SELL test.** Transaction
+   `0xa8b8de86 4f3bfb58 dfcb4a5f 2276319f 103cc312 7f563b1b 1c94106f fce6c26a`
+   succeeded at block `142317198` with gas used `53353`. The test account approved
+   SwapRouter for exactly `28084` raw XAUt. Immediately before approval, its XAUt
+   balance and allowance were `28084` and `0`; afterward both were `28084`.
+6. **SELL quote and read-only simulation.** At block `142317198`, QuoterV2 was called
+   with `(XAUt, USDT, 28084, 500, 0)`. The raw decoded return fields were
+   `(99896206814492678266, 4726487956090889424234409354162500091, 1, 95013)`, so the
+   output was `99896206814492678266` raw USDT and the reported gas estimate was `95013`.
+   The block timestamp was `1798614007`; the test deadline was `1798617607`
+   (timestamp plus `3600`). A clean read-only SwapRouter `exactInputSingle` call with
+   `(XAUt, USDT, 500, Test, 1798617607, 28084, 99896206814492678266, 0)` returned
+   `99896206814492678266`.
+7. **SELL execution.** Transaction
+   `0xaf1fc4e1 0a244d14 c45510f9 b2ef0238 59857ea4 88e32cc4 e56fad99 742c3404`
+   succeeded at block `142317199` with gas used `137639`. It used
+   `(XAUt, USDT, 500, Test, 1798617607, 28084, 99896206814492678266, 0)`.
+   Post-execution state at block `142317199` was XAUt balance `0`, USDT balance
+   `99896206814492678266`, and SwapRouter XAUt allowance `0` for the test account.
+
+These are positive local BUY and SELL execution observations only. They do not establish
+independent reproduction, verified historical implementations or selected-route identity,
+complete caller/`from` transfer restrictions, intended-account eligibility, negative-case
+behavior, NVDAB viability, lending viability, or Mahesh's acceptance. No Moolah or
+SmartRouter approval, lending transaction, real-money transaction, or live-chain transaction
+was performed or authorized. The latest observed local state is block `142317199`; no further
+transaction is authorized by this report. Some pasted command displays contain copy
+artifacts; the labeled values remain user-local observations requiring clean independent
+reproduction.
+
 ### Verified XAUt transfer-control source semantics
 
 Sourcify's exact-match source record is available at:
@@ -899,11 +981,40 @@ QuoterV2_bytecode_equal=True
 These results support exact byte equality between the pinned runtime code and the
 fetched Sourcify references at block `142317194`. They do not change Sourcify's
 `match` classifications to `exact_match`, independently reproduce source compilation,
-verify a selected router path, or prove execution. Independent reviewer reproduction,
-verified source/route selection, swap simulation, and execution remain required. The
-later local-fork USDT funding transaction is recorded separately and does not prove
-swap or lending execution. No funding, token approval, signature, broadcast, or execution
-was performed or authorized by this comparison.
+or verify a selected router path. Independent reviewer reproduction and verified
+source/route selection remain required. Later user-local replay, read-only BUY/SELL
+simulations, and positive BUY/SELL executions are recorded separately; they do not
+independently reproduce these comparisons or prove lending execution. No funding, token
+approval, signature, broadcast, or execution was performed or authorized by this
+comparison itself.
+
+### Read-only negative-test harness (prepared, not executed against Anvil)
+
+`scripts/v01-route-negative-readonly.sh` was added for local-fork-only negative route
+checks. It uses only `cast call`, `cast chain-id`, and `cast block` reads and defaults
+to the local Anvil endpoint. It includes positive BUY/SELL controls and state
+prechecks at blocks `142317196`, `142317198`, and `142317199`, followed by expected
+reverts for:
+
+- BUY and SELL minimum output increased by one raw unit.
+- BUY and SELL deadlines set one second before the respective block timestamp.
+- BUY and SELL wrong-token routes, only after factory `getPool` prechecks return the
+  zero address for fee `500`.
+- SELL after the post-SELL state, when the test account has zero XAUt balance and
+  allowance.
+
+NVDAB is used only as a negative-route input after the zero-pool precheck; this is not
+NVDAB asset approval. The harness counts only explicit revert responses as expected
+reverts; RPC and other non-revert errors are failures. It contains no transaction
+broadcast command.
+
+Sandbox validation completed `bash -n`, the missing-`cast` guard, and a temporary mock
+`cast` run with seven expected reverts, `failures=0`, and
+`transaction_submitted=false`. An injected RPC error was also classified as a failure.
+The harness has **not** been executed against the actual Anvil fork in the sandbox,
+and no independent reviewer reproduction has occurred. The user can run it locally with
+`FORK_RPC=http://127.0.0.1:8545 bash scripts/v01-route-negative-readonly.sh` and provide
+the clean output for review. The harness does not authorize any transaction.
 
 ## Decision
 
@@ -913,11 +1024,14 @@ tokenized-gold substitute. The user has supplied labeled local RPC output at blo
 state, market parameter/accounting tuples, router/quoter configuration, pinned router/quoter
 bytecode comparisons, and five XAUt `isBlocked=false` observations. These provide partial
 token, pool, market, oracle, and transfer-control evidence, but do **not** close V01.
-Independent reviewer reproduction, execution-level pinned-fork tests, evaluation of the
-Atlas/APRO and Atlas/Chainlink price and timing differences, selected-route and executable
-quote-size checks, complete transfer-rule verification, independent reviewer reproduction
-of the XAUt and router/quoter bytecode/source comparisons, verified source/route selection,
-complete StockOracleSwitch/access-control evaluation, and execution/fork tests remain
-required. The observed same-block StockOracle/resilient-oracle agreement and exact pinned
+Later replayed local-Anvil funding and approvals, read-only BUY/SELL simulations, and
+positive BUY/SELL transactions are recorded above as user-local evidence only.
+Independent reviewer reproduction in a separate environment, verified historical
+implementations and selected-route identity, evaluation of the Atlas/APRO and
+Atlas/Chainlink price and timing differences, complete transfer-rule verification,
+independent reviewer reproduction of the XAUt and router/quoter bytecode/source comparisons,
+verified source/route selection, complete StockOracleSwitch/access-control evaluation,
+negative cases, and independent execution-level pinned-fork reproduction remain required.
+The observed same-block StockOracle/resilient-oracle agreement and exact pinned
 price-scaling check do not close those gates. Independent review and Mahesh's acceptance
 remain separate.

@@ -988,7 +988,7 @@ independently reproduce these comparisons or prove lending execution. No funding
 approval, signature, broadcast, or execution was performed or authorized by this
 comparison itself.
 
-### Read-only negative-test harness (prepared; first user-local run stopped at preflight)
+### Read-only negative-test harness (user-local runs; partial evidence)
 
 `scripts/v01-route-negative-readonly.sh` was added for local-fork-only negative route
 checks. It uses only `cast call`, `cast chain-id`, and `cast block` reads and defaults
@@ -1013,23 +1013,37 @@ run, and no seven-revert summary was produced. The nonzero pool result contradic
 assumption; it does not by itself verify the pool, approve NVDAB, or prove a selected
 route.
 
-The harness now tries fee tiers `500`, `2500`, `3000`, `10000`, `100`, and `1`, and
+The harness tries fee tiers `500`, `2500`, `3000`, `10000`, `100`, and `1`, and
 uses only a tier for which the same pinned-block factory precheck returns the zero
 address. The selected fee is printed and passed to the corresponding wrong-token route
 call. A nonzero result is reported and does not authorize skipping the precheck. The
-harness still requires positive controls to pass, counts only explicit revert responses
-as expected reverts, treats RPC and other errors as failures, and contains no transaction
-broadcast command. NVDAB remains only a negative-route input, not an approved asset.
+harness still requires positive controls to pass, counts explicit EVM revert responses
+as expected reverts (including payload-less reverts), treats RPC and other errors as
+failures, and contains no transaction broadcast command. It does not decode revert
+reasons. NVDAB remains only a negative-route input, not an approved asset.
 
-Sandbox validation completed `bash -n`, the missing-`cast` guard, and temporary mock
-runs. The revised mock reproduced a nonzero fee-`500` BUY pool, selected fee `2500`,
-and completed with seven expected reverts, `failures=0`, and
-`transaction_submitted=false`; an injected RPC error was classified as a failure. The
-revised harness has **not** been executed against the actual Anvil fork in the sandbox,
-and no independent reviewer reproduction has occurred. After updating the local
-checkout, the user can run it locally with
-`FORK_RPC=http://127.0.0.1:8545 bash scripts/v01-route-negative-readonly.sh` and provide
-the clean output for review. The harness does not authorize any transaction.
+The revised user-local run completed all seven simulations and printed
+`expected_reverts=7`, `failures=0`, and `transaction_submitted=false`. The positive
+controls again returned `28084` raw XAUt for BUY and `99896206814492678266` raw USDT
+for SELL. Both minimum-output-plus-one simulations reverted with `Too little received`,
+and both expired-deadline simulations reverted with `Transaction too old`.
+
+For the BUY wrong-token case, the factory prechecks reported nonzero pools at fee `500`
+(`0xCC2bFfaeC373a6004bb6cCc8a62Cdd66061f7C6a`) and fee `2500`
+(`0x8FB4243b553aC29BA088aCf00B9B7dA24bD6690C`), then selected fee `3000` with a zero
+pool. The BUY route simulation reverted with `execution reverted` and empty data `0x`.
+For the SELL wrong-token case, fee `500` returned a zero pool and the route simulation
+also reverted with empty data `0x`. Consequently, these results establish observed
+reverts under the stated prechecks, but not a specific wrong-token/pool error. The
+post-SELL simulation, with zero XAUt balance and allowance prechecks passing, reverted
+with the displayed reason `STF`; that reason has not been decoded or matched to verified
+source and must not yet be represented as complete insufficient-balance proof.
+
+These are user-local read-only simulation observations, not independent reviewer
+reproduction. Sandbox validation completed `bash -n`, the missing-`cast` guard, and
+temporary mock runs, including the nonzero-pool selection scenario and RPC-error
+classification; the sandbox did not rerun the actual Anvil harness. No transaction was
+broadcast by this harness, and no further transaction is authorized.
 
 ## Decision
 
@@ -1046,7 +1060,8 @@ implementations and selected-route identity, evaluation of the Atlas/APRO and
 Atlas/Chainlink price and timing differences, complete transfer-rule verification,
 independent reviewer reproduction of the XAUt and router/quoter bytecode/source comparisons,
 verified source/route selection, complete StockOracleSwitch/access-control evaluation,
-negative cases, and independent execution-level pinned-fork reproduction remain required.
+negative-case source/revert-reason review, and independent execution-level pinned-fork
+reproduction remain required.
 The observed same-block StockOracle/resilient-oracle agreement and exact pinned
 price-scaling check do not close those gates. Independent review and Mahesh's acceptance
 remain separate.

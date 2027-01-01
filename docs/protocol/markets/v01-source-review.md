@@ -43,6 +43,11 @@ real-money transactions.
   https://docs.bsc.lista.org/for-developer/multi-oracle/consuming-prices
 - Lista DAO, standard collateral oracle configuration:
   https://docs.bsc.lista.org/for-developer/multi-oracle/multi-oracle-standard
+- Uniswap V3 `TransferHelper` reference for `STF` semantics only; this is not proof of
+  the deployed PancakeSwap router's historical source:
+  https://github.com/Uniswap/v3-periphery/blob/main/contracts/libraries/TransferHelper.sol
+- Uniswap V3 `PeripheryPayments` reference for external-payer `safeTransferFrom` only:
+  https://github.com/Uniswap/v3-periphery/blob/main/contracts/base/PeripheryPayments.sol
 - Lista DAO, bStock collateral oracle configuration:
   https://docs.bsc.lista.org/for-developer/multi-oracle/multi-oracle-bstock
 - Lista DAO, BSC oracle contract addresses:
@@ -1036,14 +1041,29 @@ For the SELL wrong-token case, fee `500` returned a zero pool and the route simu
 also reverted with empty data `0x`. Consequently, these results establish observed
 reverts under the stated prechecks, but not a specific wrong-token/pool error. The
 post-SELL simulation, with zero XAUt balance and allowance prechecks passing, reverted
-with the displayed reason `STF`; that reason has not been decoded or matched to verified
-source and must not yet be represented as complete insufficient-balance proof.
+with the displayed reason `STF`. Upstream V3 reference code uses `STF` for a failed
+`safeTransferFrom`, but that does not identify whether the cause was balance, allowance,
+a token revert, or a false/malformed return, and it does not verify the deployed
+historical router source or call path. It must not yet be represented as complete
+insufficient-balance proof.
 
 These are user-local read-only simulation observations, not independent reviewer
 reproduction. Sandbox validation completed `bash -n`, the missing-`cast` guard, and
 temporary mock runs, including the nonzero-pool selection scenario and RPC-error
 classification; the sandbox did not rerun the actual Anvil harness. No transaction was
 broadcast by this harness, and no further transaction is authorized.
+
+### Reference-only review of `STF` and empty revert payloads
+
+The upstream Uniswap V3 `TransferHelper.safeTransferFrom` reference requires success and
+a valid Boolean result with reason `STF`; its `PeripheryPayments.pay` reference pulls
+payment through `safeTransferFrom` for an external payer. This supports only a general
+interpretation: `STF` is consistent with a failed `transferFrom`, including insufficient
+balance, insufficient allowance, a token revert, or a false/malformed return. It does
+not identify the failing condition or prove the deployed PancakeSwap router's historical
+source, selected route, or exact call path. The two wrong-token simulations returned
+empty data `0x`, so they likewise provide no decoded reason. Clean machine-readable
+revert data and verified historical source remain required for reason-specific acceptance.
 
 ## Decision
 

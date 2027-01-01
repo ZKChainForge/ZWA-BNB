@@ -44,11 +44,11 @@ spaces gives the transaction hashes.
 | NVDAB purchase | NOT RUN / NO-GO | Candidate token, market parameters, and factory/getPool-matched NVDAB/USDT pool observed; quote, fork, and transfer checks remain |
 | Alternative tokenized stock purchase | NOT RUN / NO-GO | No owner-approved substitute or verified listing |
 | Other liquid RWA purchase | NOT RUN / NO-GO | No verified asset/liquidity market supplied |
-| Positive fork BUY and SELL | USER-LOCAL / POSITIVE BUY + SELL EXECUTED / PARTIAL | Replay BUY transaction `0xd90da7b9 6edc94c2 73bee733 949b4956 c7e5aa68 f2748e49 b9609b91 cfdf802c` succeeded at block `142317197`; XAUt approval transaction `0xa8b8de86 4f3bfb58 dfcb4a5f 2276319f 103cc312 7f563b1b 1c94106f fce6c26a` succeeded at block `142317198`; SELL transaction `0xaf1fc4e1 0a244d14 c45510f9 b2ef0238 59857ea4 88e32cc4 e56fad99 742c3404` succeeded at block `142317199` (`status=1`, gas `137639`). Read-only simulations returned `28084` raw XAUt for BUY and `99896206814492678266` raw USDT for SELL. Post-SELL state was XAUt `0`, USDT `99896206814492678266`, and XAUt allowance `0`. Negative cases, independent reviewer reproduction, verified historical routes/transfer controls, and final acceptance remain |
+| Positive fork BUY and SELL | USER-LOCAL / POSITIVE BUY + SELL EXECUTED / PARTIAL | Replay BUY transaction `0xd90da7b9 6edc94c2 73bee733 949b4956 c7e5aa68 f2748e49 b9609b91 cfdf802c` succeeded at block `142317197`; XAUt approval transaction `0xa8b8de86 4f3bfb58 dfcb4a5f 2276319f 103cc312 7f563b1b 1c94106f fce6c26a` succeeded at block `142317198`; SELL transaction `0xaf1fc4e1 0a244d14 c45510f9 b2ef0238 59857ea4 88e32cc4 e56fad99 742c3404` succeeded at block `142317199` (`status=1`, gas `137639`). Read-only simulations returned `28084` raw XAUt for BUY and `99896206814492678266` raw USDT for SELL. Post-SELL state was XAUt `0`, USDT `99896206814492678266`, and XAUt allowance `0`. Negative-case independent reproduction, verified historical routes/transfer controls, and final acceptance remain |
 | Wrong token rejection | USER-LOCAL / REVERT OBSERVED / PARTIAL | The revised run selected BUY fee `3000` after nonzero fee-`500` and fee-`2500` pool results, and SELL fee `500` with a zero pool. Both wrong-token route simulations reverted, but both returned empty data `0x`; the specific wrong-token/pool reason is not decoded. Independent reproduction and NVDAB approval remain |
 | Insufficient liquidity / min-output | USER-LOCAL / BUY + SELL REVERT OBSERVED / PARTIAL | Both minimum-output-plus-one read-only simulations reverted with `Too little received` at blocks `142317196` and `142317198`. This supports the observed minimum-output behavior, not quote-size liquidity or independent verification |
 | Expired deadline rejection | USER-LOCAL / BUY + SELL REVERT OBSERVED / PARTIAL | Both deadline simulations with the deadline one second before their respective block timestamps reverted with `Transaction too old`. Independent reproduction remains |
-| Post-SELL insufficient-balance case | USER-LOCAL / STF REVERT OBSERVED / PARTIAL | At block `142317199`, the test account had zero XAUt balance and allowance, and the SELL simulation reverted with displayed reason `STF`. The reason must be decoded and matched to verified source before calling it insufficient-balance proof |
+| Post-SELL insufficient-balance case | USER-LOCAL / STF REVERT OBSERVED / PARTIAL | At block `142317199`, the test account had zero XAUt balance and allowance, and the SELL simulation reverted with displayed reason `STF`. Upstream V3 reference code uses `STF` for failed `safeTransferFrom`, but balance, allowance, token revert, or false/malformed return are not distinguished; deployed historical source and exact cause remain unverified |
 | Transfer restrictions and blocking roles | PARTIAL / NOT RUN | User-local pinned `isBlocked=false` reads for the first local Anvil account, candidate SwapRouter, both candidate pools, and SmartRouter; `owner()` also returned `0x4DFF9b5b0143E642a3F63a5bcf2d1C328e600bf8`. A user-local raw EIP-1967 read at the same block returned the current XAUt implementation address, and the user-local bytecode comparison matched Sourcify's `exact_match` reference. The later probe also reported `isTrusted=false` for the first local Anvil account. Verified source makes `isTrusted` unused and checks caller/`from` (with an owner exception) plus `to != address(this)`; it does not make recipient blocked status a universal gate. Intended-account status, route-specific caller/`from` analysis, independent reproduction, issuer/owner authorization, and complete route-specific execution proof remain unverified |
 | Pool/market bytecode and decimals | PARTIAL | The user's pinned-block batch returned NVDAB/XAUt/USDT symbols and decimals `18`/`6`/`18`, plus market parameters and accounting; earlier pool pair/fee/liquidity/factory/`slot0` observations remain user-local. The XAUt proxy implementation-slot read matched the current implementation address; pinned runtime-bytecode metrics and a Sourcify `exact_match` reference are recorded in the source review, and the user-local comparison returned `bytecode_equal=True`. Independent reviewer reproduction, other implementation identities, and quote checks remain |
 | Oracle price availability and scaling | PARTIAL | At block `142317194`, both pinned Moolah `getPrice` values exactly match the documented formula with user-reported token decimals and peek values; the new local batch also returned feed rounds, but independent reproduction and routing/freshness review remain |
@@ -128,9 +128,10 @@ observed reverts with `failures=0` and `transaction_submitted=false`: BUY select
 `3000` after nonzero fee-`500` and fee-`2500` results, while SELL selected fee `500`
 with a zero pool. The minimum-output cases returned `Too little received`, and the
 deadline cases returned `Transaction too old`. Both wrong-token cases returned empty
-revert data `0x`, and the post-SELL case returned `STF`; those payloads do not establish
-specific wrong-token/pool or insufficient-balance reasons without source review. These
-are user-local results, not independent reviewer reproduction, and do not close V01.
+revert data `0x`, and the post-SELL case returned `STF`. Reference V3 source associates
+`STF` with failed `safeTransferFrom`, but does not distinguish balance, allowance, token
+revert, or false/malformed return, and does not verify the deployed historical router.
+These are user-local results, not independent reviewer reproduction, and do not close V01.
 
 The following remain **NOT RUN or incomplete**: independent reviewer reproduction in a
 separate environment, independent execution-level pinned-fork reproduction, selected-router
@@ -161,9 +162,10 @@ Still pending:
    expired deadline, and blocked caller/`from`) plus independent execution-level
    reproduction. The revised user-local run completed seven observed reverts with
    `failures=0`, but the wrong-token payloads are empty and the post-SELL `STF` reason
-   needs source verification. Independent reproduction and a verified blocked
-   caller/`from` address remain. Lending, borrowing, repayment, and real-money
-   operations remain not run.
+   has only reference semantics; its exact condition and deployed historical source
+   remain unverified. Independent reproduction and a verified blocked caller/`from`
+   address remain. Lending, borrowing, repayment, and real-money operations remain not
+   run.
 4. NVDAB issuer/token-standard verification or an owner-approved substitute, and
    reconciliation of the XAUt proxy holdings/symbol link.
 5. Oracle routing/freshness, StockOracleSwitch closed states, caps/maturity/term-end
